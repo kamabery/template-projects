@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+//#if (dbProvider == "sqlite")
+using OpenTelemetry.Trace;
+//#endif
 using template.data;
 using template.data.Repositories;
 
@@ -47,6 +50,13 @@ public static class PersistenceConfigurator
                 builder.Configuration.GetConnectionString(DatabaseProvider.ConnectionName)
                     ?? "Data Source=app.db",
                 sqlite => sqlite.MigrationsAssembly(DatabaseProvider.SqliteMigrationsAssembly)));
+
+            // Nor any database spans: those come with the Aspire integrations too. EF Core's own
+            // instrumentation puts one under every query, so a SQLite read's trace shows its
+            // dependency as the other providers' do. Here, not in servicedefaults, because there it
+            // would add a second span under the integrations' own on the other two branches.
+            builder.Services.ConfigureOpenTelemetryTracerProvider(
+                tracing => tracing.AddEntityFrameworkCoreInstrumentation());
         }
 //#endif
 

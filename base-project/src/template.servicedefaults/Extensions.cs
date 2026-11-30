@@ -140,14 +140,14 @@ public static class Extensions
         // https://aka.ms/aspire/healthchecks).
         app.MapHealthChecks(HealthEndpointPath);
 
-        if (app.Environment.IsDevelopment())
+        // Only health checks tagged with the "live" tag must pass for app to be considered alive.
+        // Mapped in every environment: the container apps' liveness and readiness probes hit it. It
+        // leaves out the database check, so a blip does not restart a healthy container, and the
+        // tracing filter above leaves it out of telemetry, so a probe every 10 s does not flood it.
+        app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
         {
-            // Only health checks tagged with the "live" tag must pass for app to be considered alive
-            app.MapHealthChecks(AlivenessEndpointPath, new HealthCheckOptions
-            {
-                Predicate = r => r.Tags.Contains("live")
-            });
-        }
+            Predicate = r => r.Tags.Contains("live")
+        });
 
         return app;
     }

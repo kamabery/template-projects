@@ -166,10 +166,12 @@ most of what makes a preview slow. dev, staging and `use_platform = false` keep 
   state, and azurerm refuses to delete a resource group that still holds anything. `providers.tf`
   lets a `j<NNN>` preview's destroy take it; dev and staging keep the refusal, so destroying one of
   those means deleting that rule first.
-- **Do not point a container app probe at `/health`.** `MapDefaultEndpoints()` maps `/health` in
-  every environment (the factory's smoke check reads it) but `/alive` in Development only, and
-  `/health` includes the database check, so a probe on it restarts a healthy container whenever the
-  database blips. The probes here use `/openapi/v1.json`, which `Program.cs` maps unconditionally.
+- **Probes hit `/alive`, never `/health` or `/openapi/v1.json`.** `MapDefaultEndpoints()` maps both
+  health endpoints in every environment (the factory's smoke check reads `/health`). `/health`
+  includes the database check, so a probe on it restarts a healthy container whenever the database
+  blips; `/openapi/v1.json` is traced, so a probe on it every 10 s floods Application Insights'
+  Transactions. `/alive` runs only the self check and is excluded from tracing. Scaffolds older than
+  2026-11-30 map `/alive` in Development only; there, a probe on it fails every revision.
   Scaffolds older than 2026-10-24 map `/health` in Development only, where a `/health` probe fails
   every revision and the dashboard blames the image.
 - **With more than one dynamic-credential configuration, HCP stops configuring the providers.** The

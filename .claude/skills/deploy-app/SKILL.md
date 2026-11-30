@@ -65,7 +65,8 @@ Commit locally. Do not push.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Every container app revision fails its probe, or restarts when the database blips | a probe on `/health`, which includes the database check (and is Development-only in scaffolds older than 2026-10-24) | probe `/openapi/v1.json` |
+| Every container app revision fails its probe, or restarts when the database blips | a probe on `/health`, which includes the database check (and is Development-only in scaffolds older than 2026-10-24), or on `/alive` in a scaffold older than 2026-11-30, which maps it in Development only | probe `/alive` |
+| Application Insights' Transactions fill with `GET /openapi/v1.json` every 10 s | the probes hit `/openapi/v1.json`, which is traced (scaffolds older than 2026-11-30) | probe `/alive`, which is excluded from tracing |
 | Plan stops at `terraform_data.no_production` | `environment = prod` reached Terraform | never deploy prod; fix the input |
 | Plan stops at `terraform_data.entra_external_configured` | `IaC/envs/<environment>.tfvars` lacks the `entra_external_*` ids | a finding for the human - you do not have them |
 | `403` writing a Key Vault secret on first apply | the role assignment had not landed | `depends_on` the `kv_secrets_officer` assignment |

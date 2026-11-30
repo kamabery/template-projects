@@ -55,6 +55,10 @@
          the configured provider for, so `dotnet test` still needs no Docker whichever provider was
          scaffolded. See Infrastructure/WeatherApiFactory. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.11" />
+    <!-- The sqlite branch's database spans. The Aspire integrations give the other two providers
+         theirs; this one has none, so without it a SQLite read has no dependency in its trace.
+         Beta-only upstream; pinned to the line that matches the OpenTelemetry 1.18 packages. -->
+    <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.18.0-beta.1" />
   </ItemGroup>
 
   <ItemGroup Label="UI + MVVM">

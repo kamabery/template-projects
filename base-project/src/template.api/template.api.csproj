@@ -31,6 +31,7 @@
     <!--#endif -->
     <!--#if (dbProvider == "sqlite") -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" />
     <!--#endif -->
     <!-- Design-time only. `dotnet ef migrations add` runs against this project as the startup
          project (the migrations themselves live in the template.api.migrations.* projects),

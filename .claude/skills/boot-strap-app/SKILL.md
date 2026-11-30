@@ -255,8 +255,8 @@ describing **only** what was actually generated — never the options that were 
 - Which data store is baked in, and that changing it is a code change — and that changing it now
   means changing `IaC/database.tf`'s module `source` with it.
 - **`IaC/` is Terraform for Azure, and four things in it are non-obvious.** A container app probe
-  must target `/openapi/v1.json`, never `/health`, because `MapDefaultEndpoints` maps that in
-  Development only. Nothing applies migrations — the workflow's `dotnet ef database update` does.
+  must target `/alive`, never `/health` (it includes the database check) or `/openapi/v1.json`
+  (it is traced, so probes flood the telemetry). Nothing applies migrations — the workflow's `dotnet ef database update` does.
   Never put a `//#if` region in a `.tf` file or use HCL's `templatefile()`. And an output added to
   the database module has no sibling here to keep it honest, because only one module shipped.
   *(always)*
@@ -315,8 +315,11 @@ complete without the graph. Three things to expect, none of them failures:
 ```bash
 dotnet build <Name>.slnx
 dotnet test tests/<name>.api.tests
-# plus each other test project that exists
+# plus each other test project that exists, except the AppHost suite below
 dotnet build .aspire/apphost.cs      # proves the AppHost wiring compiles
+dotnet test tests/<name>.apphost.tests   # starts the AppHost (aspire start --isolated) and reads its
+                                         # telemetry back: a read is one trace with its database span
+                                         # and entity log. Needs the aspire CLI, and Docker unless SQLite.
 
 aspire-addon infra check             # every local resource has its Azure twin; HCP state; no prod, no VMs
 
@@ -325,7 +328,9 @@ terraform test -var-file=envs/ephemeral.tfvars   # offline, every provider mocke
 ```
 
 The Terraform check needs Terraform 1.9 or newer on `PATH`. If it is not installed, say so in the
-report rather than claiming the infrastructure was verified.
+report rather than claiming the infrastructure was verified. The same goes for the AppHost suite: it
+fails, never skips, without the aspire CLI or (for Postgres and SQL Server) a running Docker, so report
+that as unverified telemetry rather than as a broken scaffold.
 
 For a React scaffold also run `npm install && npm run build` in `src/ui/react`.
 

@@ -250,6 +250,22 @@ public sealed class WidgetsControllerTests : IAsyncLifetime
         (await response.Content.ReadAsStringAsync()).ShouldBe("Healthy");
     }
 
+    [Fact]
+    public async Task Alive_IsServedOutsideDevelopment()
+    {
+        // The container apps' liveness and readiness probes hit /alive on a container running as
+        // Production. It is excluded from tracing, so probes stay out of Application Insights.
+        await using var production = _factory.WithWebHostBuilder(
+            builder => builder.UseEnvironment("Production"));
+
+        using var client = production.CreateClient();
+
+        var response = await client.GetAsync("/alive");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe("Healthy");
+    }
+
     [Theory]
     [InlineData("/api/Widgets")]
     [InlineData("/api/health")]

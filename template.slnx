@@ -101,6 +101,9 @@
          template.api and Template.Blazor.Maui.Pages cannot be pruned when either side is left
          out. Splitting them is what makes each independently omittable. -->
     <Project Path="base-project/tests/template.api.tests/template.api.tests.csproj" />
+    <!-- The telemetry proof: drives the aspire CLI against the real AppHost, so it needs the CLI and,
+         for Postgres or SQL Server, Docker. Its own project so the API suite stays Docker-free. -->
+    <Project Path="base-project/tests/template.apphost.tests/template.apphost.tests.csproj" />
     <!--#if (includeBlazorWeb || includeMaui) -->
     <Project Path="base-project/tests/Template.Blazor.Maui.Tests/Template.Blazor.Maui.Tests.csproj" />
     <!--#endif -->

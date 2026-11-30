@@ -209,7 +209,8 @@ There is no automated matrix yet. Before releasing a change, scaffold at least:
 | 9 | 3 + `aspire-events --eventStore fisher` | only `IaC/modules/database-sqlite/`; the Azure Files volume is in the module's outputs; `servicebus.tf` present and documented as idle |
 | 10 | 1 + react + `aspire-ui-blazor --web true` | both `frontend.*.tf` present; **only** `frontend.react.tf` declares a linked backend; `cors_allowed_origins` still empty |
 
-For each: `dotnet build <name>.slnx`, `dotnet test` on every suite, `dotnet build .aspire/apphost.cs`,
+For each: `dotnet build <name>.slnx`, `dotnet test` on every suite (`tests/<name>.apphost.tests` starts the
+AppHost and needs the aspire CLI, plus Docker unless the store is SQLite), `dotnet build .aspire/apphost.cs`,
 and confirm no `template.` or `base-project` strings survive.
 
 For the `IaC/` half of every row: `terraform init -backend=false && terraform validate` and
