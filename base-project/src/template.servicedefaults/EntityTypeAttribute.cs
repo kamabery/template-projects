@@ -1,4 +1,4 @@
-namespace template.api.Telemetry;
+namespace Microsoft.Extensions.Hosting;
 
 /// <summary>
 /// Names the entity a controller serves, so <see cref="EntityScopeFilter"/> can log its actions under

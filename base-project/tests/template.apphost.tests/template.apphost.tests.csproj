@@ -28,4 +28,13 @@
     <Using Include="Shouldly" />
   </ItemGroup>
 
+  <!--#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher) -->
+  <!-- The events slice's tests live beside it in this workspace, and are linked in here so the one
+       AppHost serves both. A scaffold has neither this item nor the path: aspire-events drops the file
+       into this project's folder, where the default glob compiles it. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\event-project\tests\template.apphost.tests\*.cs" LinkBase="Events" />
+  </ItemGroup>
+  <!--#endif -->
+
 </Project>

@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 using Marten;
+using Npgsql;
 using template.events.Abstractions;
 using template.events.Messaging;
 using template.events.Projections;
@@ -15,10 +17,15 @@ var builder = WebApplication.CreateBuilder(args);
 // what puts the Marten and Wolverine spans under the incoming request in the dashboard's traces.
 builder.AddServiceDefaults();
 
+// Wolverine's handler and messaging spans, and the event store's database calls, so a write is one
+// trace from the request through its handler to the store (specs/events-telemetry.md, E3).
+// Npgsql's own source rather than Marten's: Marten's spans are its async daemon's background work.
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource("Wolverine", "Npgsql"));
+
 // WidgetsController comes from src/shared/, but that is linked source rather than a referenced
 // assembly, so it compiles into this one and AddControllers finds it by scanning the entry assembly
 // as usual. No AddApplicationPart needed - which is a second, smaller benefit of linking.
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<EntityScopeFilter>());
 
 builder.Services.AddOpenApi();
 
@@ -36,9 +43,19 @@ builder.Services.AddSingleton(TimeProvider.System);
 //
 // A dedicated events-pg container rather than the API's pg, so the two stores stay independent. The
 // fallback in appsettings.Development.json is what lets `dotnet run` work standalone.
+//
+// Traced only inside a request or a message (specs/events-telemetry.md, E8). The async daemon and
+// Wolverine's durability agent poll the store every second or so, and each poll would otherwise be
+// a root trace in Application Insights - tens of thousands a day from an idle service.
+var eventStore = new NpgsqlDataSourceBuilder(builder.Configuration.GetConnectionString("eventstore")!)
+    .ConfigureTracing(tracing => tracing
+        .ConfigureCommandFilter(_ => Activity.Current is not null)
+        .ConfigureBatchFilter(_ => Activity.Current is not null))
+    .Build();
+
 builder.Services.AddMarten(options =>
     {
-        options.Connection(builder.Configuration.GetConnectionString("eventstore")!);
+        options.Connection(eventStore);
 
         // Keeps the event tables out of the public schema, so an event store sharing a database
         // with anything else stays visibly separate.

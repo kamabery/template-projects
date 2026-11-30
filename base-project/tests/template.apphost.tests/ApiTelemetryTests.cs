@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using static template.apphost.tests.OtelJson;
 
 namespace template.apphost.tests;
 
@@ -64,15 +65,4 @@ public sealed class ApiTelemetryTests(AppHostFixture app)
         (await app.Api.GetAsync(path)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         return await app.TraceAsync("api", t => Spans(t).Any(s => Attribute(s, "url.path") == path));
     }
-
-    private static IEnumerable<JsonElement> Spans(JsonElement trace) =>
-        trace.GetProperty("spans").EnumerateArray();
-
-    private static bool IsDatabase(JsonElement span) =>
-        Attribute(span, "db.system") is not null || Attribute(span, "db.system.name") is not null;
-
-    private static string? Attribute(JsonElement item, string key) =>
-        item.TryGetProperty("attributes", out var attributes) && attributes.TryGetProperty(key, out var value)
-            ? value.GetString()
-            : null;
 }

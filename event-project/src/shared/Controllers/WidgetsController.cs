@@ -21,7 +21,8 @@ namespace template.events.Controllers;
 /// </remarks>
 [ApiController]
 [Route("widgets")]
-public class WidgetsController(IMessageBus bus, IWidgetSummaries summaries) : ControllerBase
+[EntityType(typeof(Widget))]
+public class WidgetsController(IMessageBus bus, IWidgetSummaries summaries, ILogger<WidgetsController> logger) : ControllerBase
 {
     [HttpPost(Name = "CreateWidget")]
     [EndpointSummary("Create a widget, starting its event stream")]
@@ -34,6 +35,10 @@ public class WidgetsController(IMessageBus bus, IWidgetSummaries summaries) : Co
         // new id can come back in the response. SendAsync would queue it and return immediately.
         var widgetId = await bus.InvokeAsync<Guid>(
             new CreateWidget(request.Name, request.Quantity), cancellationToken);
+
+        // EntityScopeFilter names the entity from the route's {id}, and a create has none: the id is
+        // born in the handler. Naming it now puts entity.id on the request span all the same.
+        using var scope = logger.ForEntity(nameof(Widget), widgetId);
 
         return CreatedAtRoute("GetWidget", new { id = widgetId }, new CreateWidgetResponse(widgetId));
     }

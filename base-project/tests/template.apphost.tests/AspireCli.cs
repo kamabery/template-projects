@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace template.apphost.tests;
 
 /// <summary>Runs the aspire CLI against this repository's AppHost and parses its JSON output.</summary>
-internal sealed class AspireCli(string appHostPath)
+internal sealed class AspireCli(string appHostPath, IReadOnlyDictionary<string, string> environment)
 {
     public async Task<JsonElement> JsonAsync(TimeSpan timeout, params string[] args)
     {
@@ -44,6 +44,10 @@ internal sealed class AspireCli(string appHostPath)
         }
 
         info.Environment["ASPIRE_NON_INTERACTIVE"] = "true";
+        foreach (var (key, value) in environment)
+        {
+            info.Environment[key] = value;
+        }
 
         using var process = Process.Start(info)
             ?? throw new InvalidOperationException("The aspire CLI did not start. Is it on PATH? https://aspire.dev/get-started/install-cli/");
