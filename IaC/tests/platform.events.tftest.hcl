@@ -90,3 +90,16 @@ run "the_events_services_get_the_application_insights_connection_string" {
     error_message = "The Function app must report to the same Application Insights as the services it serves."
   }
 }
+
+run "the_events_app_probes_alive" {
+  command = plan
+
+  variables {
+    image_tag = "abc123"
+  }
+
+  assert {
+    condition     = azurerm_container_app.events.template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.events.template[0].container[0].readiness_probe[0].path == "/alive"
+    error_message = "The events app's probes must hit /alive: /health includes the database, and /openapi/v1.json is traced."
+  }
+}

@@ -330,7 +330,7 @@ function Assert-ProseSubstitutionSafe {
     )
 
     $token      = 'temp' + 'late'   # split so this check does not trip over its own source
-    $allowed    = "^$token\.(api|data|servicedefaults|events|slnx|ui|blazor)"
+    $allowed    = "^$token\.(api|apphost|data|servicedefaults|events|slnx|ui|blazor)"
     $configDir  = ".$token.config/"
     $extensions = @(
         '.md', '.cs', '.razor', '.ts', '.tsx', '.css', '.html',

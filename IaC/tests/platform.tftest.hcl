@@ -187,3 +187,18 @@ run "the_api_gets_the_application_insights_connection_string" {
     error_message = "The API exports to Application Insights only when APPLICATIONINSIGHTS_CONNECTION_STRING is set; without it the environment is blind."
   }
 }
+
+# Probes hit /alive: the self check only (not the database, so a blip does not restart a healthy
+# container) and excluded from tracing (so a probe every 10 s does not flood Transactions).
+run "the_api_probes_alive" {
+  command = plan
+
+  variables {
+    image_tag = "abc123"
+  }
+
+  assert {
+    condition     = azurerm_container_app.api.template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.api.template[0].container[0].readiness_probe[0].path == "/alive"
+    error_message = "The API's probes must hit /alive: /health includes the database, and /openapi/v1.json is traced."
+  }
+}

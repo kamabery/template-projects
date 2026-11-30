@@ -118,8 +118,8 @@ resource "azurerm_container_app" "events" {
         }
       }
 
-      # Not /health: it includes the database check, so a probe on it restarts on a database blip.
-      # /openapi/v1.json is mapped unconditionally in the events host's Program.cs.
+      # /alive, as the API's probes (see api_probe_path in locals.tf): not /health, which includes the
+      # database check, and not /openapi/v1.json, which is traced.
       liveness_probe {
         transport = "HTTP"
         port      = local.api_port

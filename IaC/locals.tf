@@ -51,10 +51,10 @@ locals {
   api_image = local.use_placeholder ? local.placeholder_image : "${azurerm_container_registry.main.login_server}/${local.base_name}-api:${var.image_tag}"
   api_port  = local.use_placeholder ? 80 : 8080
 
-  # NOT /health. It includes the database check, so a probe on it restarts a healthy container
-  # whenever the database blips (and older scaffolds map it in Development only).
-  # /openapi/v1.json is mapped unconditionally in Program.cs.
-  api_probe_path = local.use_placeholder ? "/" : "/openapi/v1.json"
+  # /alive: the self check only, mapped in every environment by MapDefaultEndpoints(). NOT /health,
+  # which includes the database check, so a probe on it restarts a healthy container whenever the
+  # database blips. NOT /openapi/v1.json, which is traced, so a probe every 10 s floods Transactions.
+  api_probe_path = local.use_placeholder ? "/" : "/alive"
 
   # Declared here rather than in containerapp.events.tf so that the events add-on file is nothing
   # but resources. Unused - and harmless - in a scaffold with no events slice.

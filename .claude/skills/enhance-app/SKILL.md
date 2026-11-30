@@ -83,6 +83,7 @@ refusals are the cases where doing so produces a scaffold that builds and is wro
 dotnet build <Name>.slnx
 dotnet test tests/<name>.api.tests          # plus every other test project that exists
 dotnet build .aspire/apphost.cs             # proves the AppHost wiring compiles
+dotnet test tests/<name>.apphost.tests      # the telemetry proof against the running AppHost: aspire CLI, Docker unless SQLite
 ```
 
 For React also `npm install && npm run build` in `src/ui/react`. For anything that touched `IaC/`:
