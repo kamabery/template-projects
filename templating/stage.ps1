@@ -460,7 +460,10 @@ Edit-StagedFile -Path (Join-Path $base '.aspire/apphost.cs') -Pairs @(
 
 # React, Blazor and events are separate templates; their regions can never be true here.
 $falseForBase = @('includeReact', 'includeBlazorWeb', 'includeMaui', 'includeEventsMarten', 'includeEventsPolecat', 'includeEventsFisher', 'includeAuth')
-foreach ($rel in @('template.slnx', '.aspire/apphost.cs', '.aspire/appsettings.json')) {
+# The AppHost suite's csproj links the events tests in this workspace only; left in, the region's
+# undefined symbols make dotnet new throw on the file.
+foreach ($rel in @('template.slnx', '.aspire/apphost.cs', '.aspire/appsettings.json',
+                   'tests/template.apphost.tests/template.apphost.tests.csproj')) {
     Remove-FalseRegions -Path (Join-Path $base $rel) -FalseSymbols $falseForBase
 }
 
@@ -555,6 +558,10 @@ foreach ($project in $eventHosts) {
 }
 $n += Copy-Tree -From (Join-Path $eventProject 'tests/template.events.tests') `
                 -To (Join-Path $events 'tests/template.events.tests')
+# Not a project: the events slice's AppHost tests land in the base's AppHost suite folder, whose
+# default glob compiles them (specs/events-telemetry.md).
+$n += Copy-Tree -From (Join-Path $eventProject 'tests/template.apphost.tests') `
+                -To (Join-Path $events 'tests/template.apphost.tests')
 
 # The one path the flattening invalidates, in each host that carries it. The shared domain project
 # has no reference to base-project/, so it is deliberately absent from this list.

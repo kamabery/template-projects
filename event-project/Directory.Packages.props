@@ -43,6 +43,10 @@
          The AppHost pins mssql/server:2025-latest for that reason. Azure SQL Database has the
          native json type GA, so the deployed path needs nothing extra. -->
     <PackageVersion Include="Polecat" Version="5.22.0" />
+    <!-- SQL Server dependency spans for the Polecat host (specs/events-telemetry.md, E7). Polecat's own
+         spans are in-process only; this is what puts its SQL in a trace as a database call. The 1.18
+         line, matching servicedefaults' OpenTelemetry packages. -->
+    <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.18.0" />
     <PackageVersion Include="WolverineFx.Fisher" Version="6.33.0" />
     <!-- Fisher keeps the sqlite branch's promise that nothing needs Docker: a local file, no
          container. It is much newer than Marten and Polecat (1.0.x), which is the trade a scaffold

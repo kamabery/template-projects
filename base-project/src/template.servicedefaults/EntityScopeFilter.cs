@@ -1,8 +1,9 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Logging;
 
-namespace template.api.Telemetry;
+namespace Microsoft.Extensions.Hosting;
 
 /// <summary>
 /// Opens an entity scope for any action whose route has an <c>{id}</c>, on a controller marked

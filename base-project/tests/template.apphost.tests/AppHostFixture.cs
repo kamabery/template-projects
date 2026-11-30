@@ -10,16 +10,25 @@ public sealed class AppHostFixture : IAsyncLifetime
 {
     private static readonly TimeSpan Slow = TimeSpan.FromMinutes(10);
 
-    internal AspireCli Cli { get; } = new(FindAppHost());
+    // Events:Enabled is off by default so that `aspire run` starts no event store nobody asked for.
+    // The test turns it on: the AppHost reads its configuration from the environment, and where there
+    // is no events slice, nothing reads the setting.
+    internal AspireCli Cli { get; } = new(FindAppHost(), new Dictionary<string, string> { ["Events__Enabled"] = "true" });
 
     public HttpClient Api { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
         await Cli.JsonAsync(Slow, "start", "--isolated");
-        await Cli.RunAsync(Slow, "wait", "api");
+        await WaitAsync("api");
         Api = new HttpClient { BaseAddress = await OriginOfAsync("api") };
     }
+
+    /// <summary>
+    /// Waits for a resource to be healthy. Longer than the CLI's 120 s default: a cold SQL Server 2025
+    /// container takes more than that.
+    /// </summary>
+    internal Task WaitAsync(string resource) => Cli.RunAsync(Slow, "wait", resource, "--timeout", "600");
 
     public async Task DisposeAsync()
     {

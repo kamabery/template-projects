@@ -17,12 +17,19 @@ namespace template.events.Handlers;
 /// <para>Logging the fields rather than the whole message is deliberate: message bodies can carry
 /// regulated data and do not belong in logs.</para>
 /// </remarks>
-public class WidgetCompletedV1Handler(ILogger<WidgetCompletedV1Handler> logger)
+public partial class WidgetCompletedV1Handler(ILogger<WidgetCompletedV1Handler> logger)
 {
-    public void Handle(WidgetCompletedV1 message) =>
-        logger.LogInformation(
-            "Integration event widget-completed-v1 received: widget {WidgetId}, schema {SchemaVersion}, completed at {OccurredAtUtc:O}.",
-            message.WidgetId,
-            message.SchemaVersion,
-            message.OccurredAtUtc);
+    public void Handle(WidgetCompletedV1 message)
+    {
+        // Queued work runs outside the request, so no filter names the entity here: the handler does.
+        // A literal, not nameof(Widget): the Functions consumer links this file without the domain.
+        using var scope = logger.ForEntity("Widget", message.WidgetId);
+
+        Received(logger, message.WidgetId, message.SchemaVersion, message.OccurredAtUtc);
+    }
+
+    // [LoggerMessage], not LogInformation: a scaffold's Directory.Build.props makes CA1848 an error.
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Integration event widget-completed-v1 received: widget {WidgetId}, schema {SchemaVersion}, completed at {OccurredAtUtc:O}.")]
+    private static partial void Received(ILogger logger, Guid widgetId, int schemaVersion, DateTimeOffset occurredAtUtc);
 }

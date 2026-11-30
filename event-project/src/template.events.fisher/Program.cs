@@ -15,10 +15,15 @@ var builder = WebApplication.CreateBuilder(args);
 // what puts the Fisher and Wolverine spans under the incoming request in the dashboard's traces.
 builder.AddServiceDefaults();
 
+// Wolverine's handler and messaging spans, and the event store's database calls, so a write is one
+// trace from the request through its handler to the store (specs/events-telemetry.md, E3).
+// Fisher's source carries its own database spans: Microsoft.Data.Sqlite has none.
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource("Wolverine", "Fisher"));
+
 // WidgetsController comes from src/shared/, but that is linked source rather than a referenced
 // assembly, so it compiles into this one and AddControllers finds it by scanning the entry assembly
 // as usual. No AddApplicationPart needed - which is a second, smaller benefit of linking.
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<EntityScopeFilter>());
 
 builder.Services.AddOpenApi();
 

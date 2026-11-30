@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using template.data;
 using template.data.Repositories;
 using template.api.Services;
-using template.api.Telemetry;
 
 namespace template.api.Controllers;
 

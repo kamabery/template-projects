@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using OpenTelemetry.Trace;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
 using Polecat;
@@ -15,10 +17,21 @@ var builder = WebApplication.CreateBuilder(args);
 // what puts the Polecat and Wolverine spans under the incoming request in the dashboard's traces.
 builder.AddServiceDefaults();
 
+// Wolverine's handler and messaging spans, and the event store's database calls, so a write is one
+// trace from the request through its handler to the store (specs/events-telemetry.md, E3).
+// SqlClient's instrumentation rather than Polecat's own spans, which are in-process only (E7). A
+// command is traced only inside a request or a message (E8): the async daemon and Wolverine's
+// durability agent poll the store every second or so, and each poll would otherwise be a root trace
+// in Application Insights. The filter runs with the command's own span current, so its parent is
+// the work that issued it.
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing
+    .AddSource("Wolverine")
+    .AddSqlClientInstrumentation(sql => sql.Filter = _ => Activity.Current?.Parent is not null));
+
 // WidgetsController comes from src/shared/, but that is linked source rather than a referenced
 // assembly, so it compiles into this one and AddControllers finds it by scanning the entry assembly
 // as usual. No AddApplicationPart needed - which is a second, smaller benefit of linking.
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<EntityScopeFilter>());
 
 builder.Services.AddOpenApi();
 

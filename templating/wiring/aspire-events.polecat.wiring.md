@@ -42,6 +42,10 @@ package file rather than carrying one of its own. Add this `ItemGroup`:
     <!-- Polecat arrives transitively via WolverineFx.Polecat; pinned explicitly anyway so the event
          store's version is visible here rather than inferred from a dependency graph. -->
     <PackageVersion Include="Polecat" Version="5.22.0" />
+    <!-- SQL Server dependency spans for the Polecat host (specs/events-telemetry.md, E7). Polecat's own
+         spans are in-process only; this is what puts its SQL in a trace as a database call. The 1.18
+         line, matching servicedefaults' OpenTelemetry packages. -->
+    <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.18.0" />
   </ItemGroup>
 
   <ItemGroup Label="Azure Functions - the widget-completed consumer">
