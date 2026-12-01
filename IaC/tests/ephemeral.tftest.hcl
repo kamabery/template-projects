@@ -86,6 +86,31 @@ run "preview_destroy_takes_what_azure_added" {
   }
 }
 
+# Destroyed, a Log Analytics workspace is only soft-deleted for 14 days, and the next apply of the same name
+# recovers it. The factory's canary reuses j000 every run, and two canaries running minutes apart, on a recovered
+# workspace, got no telemetry at all in Application Insights (factory canaries 44 and 46).
+run "preview_destroy_deletes_its_workspace_for_good" {
+  command = plan
+
+  assert {
+    condition     = local.permanently_delete_workspace == true
+    error_message = "A j<NNN> preview's destroy must delete its Log Analytics workspace for good, not soft-delete it."
+  }
+}
+
+run "dev_keeps_its_workspace_recoverable" {
+  command = plan
+
+  variables {
+    environment = "dev"
+  }
+
+  assert {
+    condition     = local.permanently_delete_workspace == false
+    error_message = "dev and staging keep the 14-day soft delete, so a destroyed workspace can be recovered."
+  }
+}
+
 run "dev_keeps_the_nested_resource_guard" {
   command = plan
 
