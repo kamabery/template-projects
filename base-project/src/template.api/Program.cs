@@ -2,12 +2,24 @@ using Microsoft.OpenApi;
 using template.api.Services;
 using template.api.Startup;
 
+// `dotnet run --project src/template.api -- flags register`: adds flags.json's new flags to the flag store and exits,
+// without starting the API. The AppHost runs it when Flags:Store is azurite; a deploy runs it with its own identity.
+// See FlagsCommand in servicedefaults.
+if (template.servicedefaults.Flags.FlagsCommand.Is(args))
+{
+    return await template.servicedefaults.Flags.FlagsCommand.RunAsync(args, Console.Out, CancellationToken.None);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Service discovery, resilience, health checks and OpenTelemetry.
 // Telemetry is exported over OTLP whenever the Aspire AppHost supplies
 // OTEL_EXPORTER_OTLP_ENDPOINT; running the API standalone is unaffected.
 builder.AddServiceDefaults();
+
+// Feature flags on OpenFeature, declared in flags.json at the repo root: read from the app's own table when a flag
+// store is configured, else flags.json's defaults. See FeatureFlagExtensions in servicedefaults and docs/FLAGS.md.
+builder.AddFeatureFlags();
 
 // Add services to the container.
 
@@ -93,3 +105,4 @@ app.MapDefaultEndpoints();
 await app.InitializeDatabaseAsync();
 
 app.Run();
+return 0;

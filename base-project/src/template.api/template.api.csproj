@@ -61,6 +61,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The scaffold's flags.json, at the repo root, beside the built API: AddFeatureFlags and `flags register` read it
+         from there. The Dockerfile copies it into the build context for the same reason. -->
+    <None Include="..\..\flags.json" Link="flags.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Top-level statements make the generated Program class internal, so
          WebApplicationFactory<Program> in the test project cannot see it without this. -->
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

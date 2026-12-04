@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
 namespace template.servicedefaults.Flags;
 
@@ -23,6 +24,16 @@ public sealed class FlagManifest
 
     /// <summary>The flag's manifest default, or null when the manifest does not declare it.</summary>
     public bool? Default(string key) => _defaults.TryGetValue(key, out var d) ? d : null;
+
+    /// <summary>
+    /// The manifest at <c>Flags:Manifest</c>, else flags.json beside the app (the API copies it to its output); a missing
+    /// file is an empty manifest.
+    /// </summary>
+    public static FlagManifest Load(IConfiguration configuration)
+    {
+        var path = configuration["Flags:Manifest"] is { Length: > 0 } p ? p : Path.Combine(AppContext.BaseDirectory, FileName);
+        return File.Exists(path) ? Parse(File.ReadAllText(path)) : new FlagManifest([]);
+    }
 
     /// <summary>Parses the manifest; a <see cref="FormatException"/> names what is wrong with it.</summary>
     public static FlagManifest Parse(string json)

@@ -104,7 +104,10 @@
   <ItemGroup Label="Feature flags - OpenFeature, read from Table Storage (specs/feature-flags-openfeature.md)">
     <!-- 2.14.2 ships TraceEnricherHook, so no contrib hook package. -->
     <PackageVersion Include="OpenFeature" Version="2.14.2" />
+    <PackageVersion Include="OpenFeature.Hosting" Version="2.14.2" />
     <PackageVersion Include="Azure.Data.Tables" Version="12.13.0" />
+    <!-- DefaultAzureCredential for the flag store: the app's managed identity deployed, az login for register. Same pin as event-project. -->
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
   </ItemGroup>
 
   <ItemGroup Label="Client-side OpenTelemetry - the Blazor hosts build their providers by hand">

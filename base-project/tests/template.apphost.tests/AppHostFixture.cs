@@ -12,8 +12,13 @@ public sealed class AppHostFixture : IAsyncLifetime
 
     // Events:Enabled is off by default so that `aspire run` starts no event store nobody asked for.
     // The test turns it on: the AppHost reads its configuration from the environment, and where there
-    // is no events slice, nothing reads the setting.
-    internal AspireCli Cli { get; } = new(FindAppHost(), new Dictionary<string, string> { ["Events__Enabled"] = "true" });
+    // is no events slice, nothing reads the setting. Flags:Store is the same: manifest-only by default,
+    // so a sqlite scaffold needs no Docker; the test runs the flag store on Azurite.
+    internal AspireCli Cli { get; } = new(FindAppHost(), new Dictionary<string, string>
+    {
+        ["Events__Enabled"] = "true",
+        ["Flags__Store"] = "azurite",
+    });
 
     public HttpClient Api { get; private set; } = null!;
 
