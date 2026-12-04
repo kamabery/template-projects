@@ -111,3 +111,14 @@ how a scaffold declares, reads and reports flags. It has to stand alone, because
   `factory check flags` checks (roadmap 28 step 1).
 - **Unit tests go in `template.api.tests`**, not a new `template.servicedefaults.tests` project (Kurt, 2026-12-04):
   no new project to wire through templating.
+
+**A4 (2026-12-04).**
+- **The sample flag is `widgets.low-stock-filter`**, not `widgets.bulk-complete`: the Widget slice is read-only, so there
+  is nothing to complete. `GET /Widgets?lowStockOnly=true` filters to low stock only while the flag is on; off, the
+  parameter is ignored. `GET /api/flags` returns every manifest key evaluated on the server, with the caller's
+  `enduser.id` as the targeting key when signed in.
+- **The evaluation event, seen in the AppHost:** `feature_flag.evaluation` with `feature_flag.key`,
+  `feature_flag.result.value` (on by default, no option needed), `feature_flag.result.variant`, `feature_flag.result.reason`
+  and `feature_flag.provider.name`. What ai-factory's SRE rule queries holds.
+- **`aspire otel traces` prints no span events**; `aspire export` writes the spans as OTLP JSON with them, so the
+  AppHost test reads the export.

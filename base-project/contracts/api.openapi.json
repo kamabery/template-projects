@@ -189,9 +189,60 @@
   },
   "openapi": "3.1.1",
   "paths": {
+    "/Flags": {
+      "get": {
+        "operationId": "GetFlags",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Every feature flag, evaluated for the caller",
+        "tags": [
+          "Flags"
+        ]
+      }
+    },
     "/Widgets": {
       "get": {
         "operationId": "GetWidgets",
+        "parameters": [
+          {
+            "description": "Only low-stock widgets. Behind the widgets.low-stock-filter flag: ignored while it is off.",
+            "in": "query",
+            "name": "lowStockOnly",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -618,6 +669,9 @@
     },
     {
       "name": "ClientTelemetry"
+    },
+    {
+      "name": "Flags"
     },
     {
       "name": "Harness"

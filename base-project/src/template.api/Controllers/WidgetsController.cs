@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using OpenFeature;
 using template.data;
 using template.data.Repositories;
 using template.api.Services;
+using template.servicedefaults.Flags;
 
 namespace template.api.Controllers;
 
@@ -23,13 +25,17 @@ namespace template.api.Controllers;
 public class WidgetsController(
     IRepository<Widget> widgets,
     HarnessFaultInjector faults,
+    IFeatureClient flags,
     ILogger<WidgetsController> logger) : ControllerBase
 {
     [HttpGet(Name = "GetWidgets")]
     [EndpointSummary("List every widget")]
     [ProducesResponseType<IEnumerable<Widget>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<IEnumerable<Widget>>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<Widget>>> Get(
+        CancellationToken cancellationToken,
+        [FromQuery, System.ComponentModel.Description("Only low-stock widgets. Behind the widgets.low-stock-filter flag: ignored while it is off.")]
+        bool lowStockOnly = false)
     {
         // The injected-fault check is how both front ends' error banners and spinners get
         // exercised without unplugging the network. Inert unless /harness/* has armed it. It runs
@@ -46,6 +52,13 @@ public class WidgetsController(
         // Read, not generate. The rows are seeded by WidgetSeeder at startup, so this returns the
         // same set every time until the seed goes stale.
         var all = await widgets.GetAllAsync(cancellationToken);
+
+        // The template's sample feature flag (flags.json, docs/FLAGS.md): the filter ships dark. While the flag is off
+        // the parameter is ignored, as if the feature did not exist; a human turns it on per environment.
+        if (lowStockOnly && await flags.GetBooleanValueAsync("widgets.low-stock-filter", false, FlagContext.For(User), cancellationToken: cancellationToken))
+        {
+            all = [.. all.Where(w => w.IsLowStock)];
+        }
 
         // A list has no single id, so the scope names the type only.
         using (logger.ForEntity(nameof(Widget)))

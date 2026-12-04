@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "key": "widgets.low-stock-filter",
+    "description": "The widget list's Low stock only toggle (GET /Widgets?lowStockOnly=true). The template's sample flag: delete it with its checks once you have a flag of your own.",
+    "default": false,
+    "owner": "template",
+    "created": "2026-12-04"
+  }
+]
