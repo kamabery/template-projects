@@ -18,6 +18,9 @@
 //#if (includeAuth)
 #:package Aspire.Hosting.Keycloak@13.5.1-preview.1.26420.4
 //#endif
+// The flag store on Azurite, behind Flags:Store (below). Needed unconditionally, as the Service Bus
+// package is for Events:Transport: both branches are live code.
+#:package Aspire.Hosting.Azure.Storage@13.5.1
 // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 #:property AspireUseCliBundle=true
 
@@ -131,6 +134,31 @@ else
     // set by hand because there is no resource to reference. Relative to the API's working
     // directory, so the file lands beside the built API rather than anywhere absolute.
     api.WithEnvironment("ConnectionStrings__appdb", "Data Source=app.db");
+}
+
+// Feature flags (docs/FLAGS.md). The API reads the "dev" rows of its flag store, and with no store it
+// serves flags.json's defaults. Flags:Store decides whether there is one: "manifest" (the default)
+// starts nothing, so the sqlite branch still needs no Docker; "azurite" runs a flags table on the
+// Azurite emulator and `flags register` against it before the API starts, so local runs read real
+// rows that you can edit (Azure Storage Explorer) and see within the API's 30 s cache.
+api.WithEnvironment("Flags__Environment", "dev");
+var flagStore = builder.Configuration["Flags:Store"] ?? "manifest";
+if (flagStore.Equals("azurite", StringComparison.OrdinalIgnoreCase))
+{
+    // "flags" is the connection name AddFeatureFlags and `flags register` read, and the table name.
+    var flags = builder.AddAzureStorage("flagstorage")
+        .RunAsEmulator()
+        .AddTables("flags");
+
+    // The same project, run as `flags register`: it adds flags.json's missing rows and exits. No
+    // launch profile, so it binds no port and cannot collide with the API's pinned one.
+    var register = builder.AddCSharpApp("flags-register", "../base-project/src/template.api/template.api.csproj",
+                                        options => options.ExcludeLaunchProfile = true)
+        .WithArgs("flags", "register")
+        .WithReference(flags)
+        .WaitFor(flags);
+
+    api.WithReference(flags).WaitForCompletion(register);
 }
 
 // <<addon-resources>> - scaffolding inserts add-on resource declarations below this line.

@@ -1,0 +1,9 @@
+[
+  {
+    "key": "widgets.low-stock-filter",
+    "description": "The widget list's Low stock only toggle (GET /Widgets?lowStockOnly=true). The scaffold's sample flag: delete it with its checks once you have a flag of your own.",
+    "default": false,
+    "owner": "scaffold",
+    "created": "2026-12-04"
+  }
+]

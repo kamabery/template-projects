@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Template.Blazor.Maui.Pages.Abstractions;
 using Template.Blazor.Maui.Pages.Models;
 using Template.Blazor.Maui.Pages.Mvvm;
 using Template.Blazor.Maui.Pages.Providers;
@@ -11,6 +12,7 @@ namespace Template.Blazor.Maui.Pages.ViewModels;
 
 public partial class WidgetsViewModel(
     IApi api,
+    IFlagClient flags,
     ILogger<WidgetsViewModel> logger) : ViewModelBase
 {
     // An immutable list swapped wholesale, NOT an ObservableCollection. Nothing here listens to
@@ -42,6 +44,14 @@ public partial class WidgetsViewModel(
 
     [ObservableProperty]
     private string? _errorMessage;
+
+    /// <summary>Whether the sample flag <c>widgets.low-stock-filter</c> is on: the page shows the toggle only then.</summary>
+    [ObservableProperty]
+    private bool _isLowStockFilterOn;
+
+    /// <summary>The toggle's state: only low-stock widgets, filtered by the API.</summary>
+    [ObservableProperty]
+    private bool _lowStockOnly;
 
     /// <summary>
     /// The displayed density, backed by <see cref="PreferencesStore"/> so it survives navigation -
@@ -78,7 +88,10 @@ public partial class WidgetsViewModel(
 
         try
         {
-            Widgets = [.. await api.GetWidgets()];
+            // The scaffold's sample feature flag (flags.json, docs/FLAGS.md). The API enforces it too: while it is off
+            // lowStockOnly is ignored there, so a stale toggle cannot reach a dark feature.
+            IsLowStockFilterOn = await flags.IsEnabledAsync("widgets.low-stock-filter");
+            Widgets = [.. await api.GetWidgets(IsLowStockFilterOn && LowStockOnly ? true : null)];
         }
         catch (Exception ex)
         {
@@ -98,6 +111,13 @@ public partial class WidgetsViewModel(
             // A failed load must still clear the spinner.
             IsLoading = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task ToggleLowStockOnlyAsync()
+    {
+        LowStockOnly = !LowStockOnly;
+        await LoadAsync();
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Loading the widgets failed.")]

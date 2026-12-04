@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { OpenFeature, OpenFeatureProvider } from '@openfeature/react-sdk'
+import { fetchFlags } from '@/lib/api'
+import { ApiFlagProvider } from '@/lib/flags'
 import { initAuth } from '@/lib/auth'
 import { queryClient } from '@/lib/query-client'
 import { startTelemetry } from '@/lib/telemetry'
@@ -29,12 +32,16 @@ declare module '@tanstack/react-router' {
 // The router is made after initAuth, not before: its history reads the location once, when it is
 // created, and a return from the sign-in redirect carries a code and state that initAuth strips
 // from the URL first. initAuth never throws.
-void initAuth().then(() =>
+void initAuth().then(() => {
+  // After initAuth, so /api/flags carries the caller's token and evaluates for them.
+  void OpenFeature.setProvider(new ApiFlagProvider(() => fetchFlags()))
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={makeRouter()} />
-      </QueryClientProvider>
+      <OpenFeatureProvider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={makeRouter()} />
+        </QueryClientProvider>
+      </OpenFeatureProvider>
     </StrictMode>,
-  ),
-)
+  )
+})

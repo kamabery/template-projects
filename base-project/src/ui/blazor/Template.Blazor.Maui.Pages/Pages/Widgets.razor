@@ -31,6 +31,18 @@
         }
     </div>
 
+    @* The sample feature flag (docs/FLAGS.md): the toggle exists only while widgets.low-stock-filter is on. *@
+    @if (ViewModel.IsLowStockFilterOn)
+    {
+        <div class="density-toggle" data-testid="low-stock-only">
+            <FluentButton Appearance="@(ViewModel.LowStockOnly ? Appearance.Accent : Appearance.Neutral)"
+                          aria-pressed="@(ViewModel.LowStockOnly ? "true" : "false")"
+                          OnClick="@(() => ViewModel.ToggleLowStockOnlyCommand.ExecuteAsync(null))">
+                Low stock only
+            </FluentButton>
+        </div>
+    }
+
     <WidgetTable Widgets="@ViewModel.Widgets"
                  IsLoading="@ViewModel.IsLoading"
                  Density="@ViewModel.Density" />

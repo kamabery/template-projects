@@ -138,6 +138,35 @@ public sealed class InfraCommandTests : IDisposable
         Check().ShouldBe(0, _output.ToString());
     }
 
+    // Feature flags (docs/FLAGS.md): the Azurite flag store's twin is the shared Azure Table flags.tf lets the API read,
+    // and `flags register` is not hosted - in Azure the deploy runs it.
+    [Fact]
+    public void TheFlagStore_IsFlagsTf_AndFlagsRegisterIsNotHosted()
+    {
+        ReadyScaffold("""
+            var flags = builder.AddAzureStorage("flagstorage").RunAsEmulator().AddTables("flags");
+            var register = builder.AddCSharpApp("flags-register", "../src/shop.api/shop.api.csproj");
+            """);
+
+        Check().ShouldBe(1);
+        var text = _output.ToString();
+        text.ShouldContain("IaC/flags.tf");
+        text.ShouldNotContain("containerapp.flags-register.tf");
+
+        Write("IaC/flags.tf");
+        _output.GetStringBuilder().Clear();
+        Check().ShouldBe(0, _output.ToString());
+    }
+
+    [Fact]
+    public void AnotherStorageAccount_IsAMapGap()
+    {
+        ReadyScaffold("""var blobs = builder.AddAzureStorage("blobs");""");
+
+        Check().ShouldBe(1);
+        _output.ToString().ShouldContain("RESOURCE-MAP");
+    }
+
     [Fact]
     public void TheDataStoreTwin_FollowsTheManifest()
     {

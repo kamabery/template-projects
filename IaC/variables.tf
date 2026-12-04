@@ -107,3 +107,17 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "flags_table" {
+  description = "The feature flag store (docs/FLAGS.md): an Azure Table, shared by every environment, whose rows are keyed by environment. Null (the default) leaves the API on flags.json's defaults. Set, the API reads the table with the app identity, which gets Storage Table Data Reader on that one table."
+  type = object({
+    storage_account_id = string
+    name               = string
+  })
+  default = null
+
+  validation {
+    condition     = var.flags_table == null || can(regex("^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft.Storage/storageAccounts/[a-z0-9]{3,24}$", var.flags_table.storage_account_id))
+    error_message = "flags_table.storage_account_id must be a storage account's resource id."
+  }
+}

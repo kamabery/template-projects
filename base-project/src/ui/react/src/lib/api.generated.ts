@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/Flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every feature flag, evaluated for the caller */
+        get: operations["GetFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/Widgets": {
         parameters: {
             query?: never;
@@ -200,9 +217,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    GetWidgets: {
+    GetFlags: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                    "text/json": {
+                        [key: string]: boolean;
+                    };
+                    "text/plain": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+        };
+    };
+    GetWidgets: {
+        parameters: {
+            query?: {
+                /** @description Only low-stock widgets. Behind the widgets.low-stock-filter flag: ignored while it is off. */
+                lowStockOnly?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

@@ -12,7 +12,7 @@ WORKDIR /src
 # Copied whole rather than csproj-by-csproj. Which projects exist depends on which data store this
 # was scaffolded with, so a restore layer that named them individually would be wrong in two of the
 # three configurations - and being right everywhere is worth more here than one cached layer.
-COPY Directory.Build.props Directory.Packages.props nuget.config ./
+COPY Directory.Build.props Directory.Packages.props nuget.config flags.json ./
 COPY src/ src/
 
 RUN dotnet restore src/template.api/template.api.csproj

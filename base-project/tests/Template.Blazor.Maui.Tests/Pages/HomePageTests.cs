@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Template.Blazor.Maui.Pages.Abstractions;
 using Template.Blazor.Maui.Pages.Providers;
 using Template.Blazor.Maui.Pages.ViewModels;
 using Template.Blazor.Maui.Tests.Infrastructure;
@@ -23,6 +24,7 @@ public sealed class HomePageTests : FluentUiTestContext
     public HomePageTests()
     {
         Services.AddSingleton(_api);
+        Services.AddSingleton(Substitute.For<IFlagClient>());
         Services.AddSingleton<ILogger<WidgetsViewModel>>(NullLogger<WidgetsViewModel>.Instance);
         Services.AddTransient<WidgetsViewModel>();
     }
@@ -42,7 +44,7 @@ public sealed class HomePageTests : FluentUiTestContext
     [Fact]
     public void Render_ShowsTheCount_AsATileThatOpensTheList()
     {
-        _api.GetWidgets().Returns(Seven());
+        _api.GetWidgets(Arg.Any<bool?>()).Returns(Seven());
 
         var component = Render<Blazor.Maui.Pages.Pages.Home>();
 
@@ -54,7 +56,7 @@ public sealed class HomePageTests : FluentUiTestContext
     [Fact]
     public void Render_ShowsAtMostFiveRecentRows_NewestFirst()
     {
-        _api.GetWidgets().Returns(Seven());
+        _api.GetWidgets(Arg.Any<bool?>()).Returns(Seven());
 
         var component = Render<Blazor.Maui.Pages.Pages.Home>();
 
@@ -67,7 +69,7 @@ public sealed class HomePageTests : FluentUiTestContext
     [Fact]
     public void Render_HasNoStackDescription()
     {
-        _api.GetWidgets().Returns(Seven());
+        _api.GetWidgets(Arg.Any<bool?>()).Returns(Seven());
 
         var component = Render<Blazor.Maui.Pages.Pages.Home>();
 
@@ -80,7 +82,7 @@ public sealed class HomePageTests : FluentUiTestContext
     [Fact]
     public void Render_WithNoWidgets_ShowsTheFirstRunState()
     {
-        _api.GetWidgets().Returns(Array.Empty<Widget>());
+        _api.GetWidgets(Arg.Any<bool?>()).Returns(Array.Empty<Widget>());
 
         var component = Render<Blazor.Maui.Pages.Pages.Home>();
 
@@ -92,7 +94,7 @@ public sealed class HomePageTests : FluentUiTestContext
     [Fact]
     public void Render_WhenTheApiFails_ShowsTheAlertInsideThePanel()
     {
-        _api.GetWidgets().ThrowsAsync(new HttpRequestException("down"));
+        _api.GetWidgets(Arg.Any<bool?>()).ThrowsAsync(new HttpRequestException("down"));
 
         var component = Render<Blazor.Maui.Pages.Pages.Home>();
 

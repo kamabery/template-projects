@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Refit;
+using Template.Blazor.Maui.Pages.Abstractions;
 using Template.Blazor.Maui.Pages.Auth;
 using Template.Blazor.Maui.Pages.Providers;
 using Template.Blazor.Maui.Pages.ViewModels;
@@ -41,7 +42,8 @@ public static class MvvmServiceCollectionExtensions
     /// puts its bearer-token handler here when sign-in is on.</param>
     /// <remarks>
     /// Also registers <see cref="SignInOff"/> as <see cref="ISignIn"/> unless the host registered
-    /// its own first, so the layout always has one to ask.
+    /// its own first, so the layout always has one to ask, and <see cref="ApiFlagClient"/> as
+    /// <see cref="IFlagClient"/>, which reads flags through the same client.
     /// </remarks>
     public static IServiceCollection AddSharedProviders(
         this IServiceCollection services, Uri apiBaseAddress, Action<IHttpClientBuilder>? configureApi = null)
@@ -57,6 +59,7 @@ public static class MvvmServiceCollectionExtensions
         configureApi?.Invoke(api);
 
         services.TryAddScoped<ISignIn, SignInOff>();
+        services.TryAddTransient<IFlagClient, ApiFlagClient>();
 
         return services;
     }

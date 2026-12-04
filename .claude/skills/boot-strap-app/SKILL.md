@@ -222,6 +222,11 @@ describing **only** what was actually generated — never the options that were 
 - **The sample resource is the place to start editing.** It is a working vertical slice named after
   the user's own noun, not a sample to delete — rename it, reshape it, or add the second one with
   `docs/ADDING-A-RESOURCE.md`.
+- **Feature flags are declared in `flags.json` and read with a literal key** (`GetBooleanValueAsync("…"`,
+  `useBooleanFlagValue('…'`, `IsEnabledAsync("…"`): the factory's `factory check flags` fails on a key
+  used but undeclared, or declared but unused, and cannot see a key built at run time. The API gates the
+  feature too, not only the UI. A settled flag is deleted, code and entry both. Point at `docs/FLAGS.md`.
+  *(always)*
 - The API's `http` launch profile is pinned, and both Blazor hosts hard-code that port. *(Blazor)*
 - ViewModels are transient, not scoped; shared state belongs in `Stores/`. *(Blazor)*
 - Swap collections, don't mutate them — nothing listens to `CollectionChanged`. *(Blazor)*

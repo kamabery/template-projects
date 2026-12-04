@@ -98,6 +98,16 @@ resource "azurerm_container_app" "api" {
         }
       }
 
+      # The feature flag store, when there is one (flags.tf).
+      dynamic "env" {
+        for_each = local.flags_settings
+
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
       # <<addon-api-env>> - scaffolding inserts add-on environment variables below this line.
 
       dynamic "volume_mounts" {

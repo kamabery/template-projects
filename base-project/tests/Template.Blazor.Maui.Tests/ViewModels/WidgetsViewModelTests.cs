@@ -3,6 +3,7 @@ using AutoFixture.Xunit2;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Template.Blazor.Maui.Pages.Abstractions;
 using Template.Blazor.Maui.Pages.Providers;
 using Template.Blazor.Maui.Pages.ViewModels;
 using Template.Blazor.Maui.Tests.Infrastructure;
@@ -20,7 +21,7 @@ public sealed class WidgetsViewModelTests
         [Frozen] IApi api,
         WidgetsViewModel viewModel)
     {
-        api.GetWidgets().Returns([Widget("Alpha"), Widget("Bravo")]);
+        api.GetWidgets(Arg.Any<bool?>()).Returns([Widget("Alpha"), Widget("Bravo")]);
 
         await viewModel.LoadCommand.ExecuteAsync(null);
 
@@ -35,7 +36,7 @@ public sealed class WidgetsViewModelTests
         [Frozen] IApi api,
         WidgetsViewModel viewModel)
     {
-        api.GetWidgets().ThrowsAsync(new HttpRequestException("harness is down"));
+        api.GetWidgets(Arg.Any<bool?>()).ThrowsAsync(new HttpRequestException("harness is down"));
 
         await viewModel.LoadCommand.ExecuteAsync(null);
 
@@ -51,10 +52,10 @@ public sealed class WidgetsViewModelTests
         [Frozen] IApi api,
         WidgetsViewModel viewModel)
     {
-        api.GetWidgets().ThrowsAsync(new HttpRequestException("harness is down"));
+        api.GetWidgets(Arg.Any<bool?>()).ThrowsAsync(new HttpRequestException("harness is down"));
         await viewModel.LoadCommand.ExecuteAsync(null);
 
-        api.GetWidgets().Returns([Widget("Charlie")]);
+        api.GetWidgets(Arg.Any<bool?>()).Returns([Widget("Charlie")]);
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         viewModel.ShouldSatisfyAllConditions(
@@ -67,7 +68,7 @@ public sealed class WidgetsViewModelTests
         [Frozen] IApi api,
         WidgetsViewModel viewModel)
     {
-        api.GetWidgets().Returns([Widget("Alpha")]);
+        api.GetWidgets(Arg.Any<bool?>()).Returns([Widget("Alpha")]);
         var changed = new List<string?>();
         ((INotifyPropertyChanged)viewModel).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
@@ -89,8 +90,8 @@ public sealed class WidgetsViewModelTests
             otel.IncludeScopes = true;
             otel.AddProcessor(processor);
         }));
-        var viewModel = new WidgetsViewModel(api, loggerFactory.CreateLogger<WidgetsViewModel>());
-        api.GetWidgets().ThrowsAsync(new HttpRequestException("harness is down"));
+        var viewModel = new WidgetsViewModel(api, Substitute.For<IFlagClient>(), loggerFactory.CreateLogger<WidgetsViewModel>());
+        api.GetWidgets(Arg.Any<bool?>()).ThrowsAsync(new HttpRequestException("harness is down"));
 
         await viewModel.LoadCommand.ExecuteAsync(null);
 
@@ -105,10 +106,41 @@ public sealed class WidgetsViewModelTests
         [Frozen] IApi api,
         WidgetsViewModel viewModel)
     {
-        api.GetWidgets().Returns([Widget("Delta")]);
+        api.GetWidgets(Arg.Any<bool?>()).Returns([Widget("Delta")]);
 
         await viewModel.OnInitializedAsync();
 
         viewModel.Widgets.Count.ShouldBe(1);
+    }
+
+    [Theory, AutoNSubstituteData]
+    public async Task LoadCommand_WithTheSampleFlagOff_HidesTheFilterAndAsksForEveryWidget(
+        [Frozen] IApi api,
+        [Frozen] IFlagClient flags,
+        WidgetsViewModel viewModel)
+    {
+        flags.IsEnabledAsync("widgets.low-stock-filter", Arg.Any<CancellationToken>()).Returns(false);
+
+        await viewModel.LoadCommand.ExecuteAsync(null);
+
+        viewModel.IsLowStockFilterOn.ShouldBeFalse();
+        await api.Received(1).GetWidgets(null, Arg.Any<CancellationToken>());
+    }
+
+    [Theory, AutoNSubstituteData]
+    public async Task ToggleLowStockOnly_WithTheSampleFlagOn_ReloadsOnlyTheLowStock(
+        [Frozen] IApi api,
+        [Frozen] IFlagClient flags,
+        WidgetsViewModel viewModel)
+    {
+        flags.IsEnabledAsync("widgets.low-stock-filter", Arg.Any<CancellationToken>()).Returns(true);
+        await viewModel.LoadCommand.ExecuteAsync(null);
+
+        await viewModel.ToggleLowStockOnlyCommand.ExecuteAsync(null);
+
+        viewModel.ShouldSatisfyAllConditions(
+            () => viewModel.IsLowStockFilterOn.ShouldBeTrue(),
+            () => viewModel.LowStockOnly.ShouldBeTrue());
+        await api.Received(1).GetWidgets(true, Arg.Any<CancellationToken>());
     }
 }

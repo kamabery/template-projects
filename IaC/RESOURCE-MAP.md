@@ -28,10 +28,12 @@ by a test.
 | `AddCSharpApp`, `AddProject`, `AddContainer`, `AddDockerfile` | a process or container | Container App in the shared environment | `containerapp.<name>.tf` (`api` is in the base) |
 | `AddCSharpApp("blazor-web")` | Blazor WebAssembly host | Static Web App, cross-origin to the API | `frontend.blazor-web.tf` |
 | `AddCSharpApp("maui")` | device client | none - not hosted | - |
+| `AddCSharpApp("flags-register")` | `flags register` against the local flag store | none - the deploy runs `flags register` | - |
 | `AddViteApp`, `AddJavaScriptApp` | Vite dev server | Static Web App with the API as its linked backend | `frontend.react.tf` |
 | `AddAzureFunctionsProject` | Functions host | Function App on Flex Consumption | `functions.tf` |
 | `AddAzureServiceBus`, `AddRabbitMQ` | emulator / broker container | Azure Service Bus | `servicebus.tf` |
 | `AddKeycloak` | Keycloak container, realm import | Entra External ID (app registration, user flow, seeded QA user) | `auth.entra-external.tf` |
+| `AddAzureStorage`, named `"flagstorage"` (any other is a gap) | Azurite, a `flags` table | the shared Azure Table of feature flags (`var.flags_table`), read-only to the API; unset, the API serves `flags.json`'s defaults | `flags.tf` |
 | `AddRedis` | Redis container | Azure Managed Redis | `cache.redis.tf` (no add-on yet) |
 | `AddPostgres` | Postgres container | Azure Database for PostgreSQL flexible server | `modules/database-postgres` |
 | `AddSqlServer` | SQL Server container | Azure SQL Database | `modules/database-sqlserver` |
