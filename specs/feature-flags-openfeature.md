@@ -87,3 +87,27 @@ how a scaffold declares, reads and reports flags. It has to stand alone, because
 - **Azurite in the AppHost adds startup time** to every AppHost test run. Measure it; if it costs more than ~10 s, gate it on a config switch.
 - **A register step in deploy order**: it must run after the table exists (flagboard) and before the app reads. With no
   table, it skips with a note; it never fails a deploy.
+
+## Build notes
+
+**A1, spike (2026-12-04).**
+- **Packages (current stable):** `OpenFeature` 2.14.2 and `OpenFeature.Hosting` 2.14.2 (DI), `Azure.Data.Tables` 12.13.0;
+  in the AppHost `Aspire.Hosting.Azure.Storage` 13.5.1, matching the AppHost SDK 13.5.1 (not the 17.x line). Web:
+  `@openfeature/web-sdk` 1.10.0 and `@openfeature/react-sdk` 1.4.1 (peer `@openfeature/core` ^1.12.0, React >= 16.8).
+- **The OTel hook is built in:** OpenFeature 2.14.2 ships `TraceEnricherHook` (and `MetricsHook`), so no contrib
+  package. `OpenFeature.Contrib.Hooks.Otel` 0.2.1 is the older hook with older names (`feature_flag.variant`,
+  `feature_flag.provider_name`); not used. 2.14.2's names: event `feature_flag.evaluation`, with `feature_flag.key`,
+  `feature_flag.result.value`, `feature_flag.result.variant`, `feature_flag.result.reason`, `feature_flag.provider.name`
+  (and `feature_flag.context.id`, `feature_flag.set.id`, `feature_flag.version`, `error.type`, `feature_flag.error.message`).
+  These are what ai-factory's SRE agent queries (roadmap 28 step 3). Whether `feature_flag.result.value` is on the
+  event by default, or only through `TraceEnricherHookOptions`, is proven by A3's AppHost test. The providers also
+  set the variant (`on` / `off`), so `feature_flag.result.variant` is there either way.
+- **Register is a verb on the API:** `dotnet run --project src/<name>.api -- flags register` (or the published dll
+  with the same arguments). It reads `flags.json` and `Flags:TableEndpoint` / `Flags:TableName` (or the AppHost's
+  table connection), signs in with `DefaultAzureCredential`, upserts missing rows only, and exits. The AppHost runs
+  it as a second resource from the same project; deploys (ai-factory roadmap 28 step 4, `deploy.yml`) run it with
+  the deploy identity. No PowerShell, no Node. It never runs at API startup: the app's own identity is a Reader (F9).
+- **`flags.json` is a JSON array** of `{ key, description, default, owner, created }`, the shape ai-factory's
+  `factory check flags` checks (roadmap 28 step 1).
+- **Unit tests go in `template.api.tests`**, not a new `template.servicedefaults.tests` project (Kurt, 2026-12-04):
+  no new project to wire through templating.
