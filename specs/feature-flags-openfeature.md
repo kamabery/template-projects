@@ -137,3 +137,13 @@ how a scaffold declares, reads and reports flags. It has to stand alone, because
   The fix belongs in the factory (spec 28 step 1: skip test files), not in the tests.
 - **`dotnet refitter`** says "run dotnet tool restore" even after a successful restore when NUGET_PACKAGES is set;
   `dotnet <cache>/refitter/2.2.0/tools/net10.0/any/refitter.dll --settings-file .refitter` works.
+
+**A6 (2026-12-04).**
+- **`var.flags_table = { storage_account_id, name }`**, not an endpoint: the role assignment needs the account's id for
+  its scope (`<id>/tableServices/default/tables/<name>`), and the endpoint follows from it (public cloud). Null (the
+  default) adds nothing and the API serves flags.json's defaults.
+- **The API gets** `Flags__TableEndpoint`, `Flags__TableName`, `Flags__Environment` (every `j<NNN>` reads `preview`) and
+  `AZURE_CLIENT_ID`, so DefaultAzureCredential uses the app's user-assigned identity.
+- **The table is not created here.** It is shared by every environment; who makes it is spec 28 step 4's to settle.
+- **`infra check` had two A3 gaps:** `AddAzureStorage("flagstorage")` had no row, and `AddCSharpApp("flags-register")`
+  would have demanded a `containerapp.flags-register.tf`. Both are now in InfraMap and RESOURCE-MAP.md.

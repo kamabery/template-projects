@@ -20,6 +20,7 @@ internal static class InfraMap
         "Keycloak",
         "Redis",
         "Postgres", "SqlServer",
+        "AzureStorage",
     ];
 
     /// <summary>Null when <paramref name="kind"/> is not in the map.</summary>
@@ -29,6 +30,8 @@ internal static class InfraMap
         {
             "maui" => new Twin("none - a device client, not hosted", null),
             "blazor-web" => new Twin("Static Web App", "frontend.blazor-web.tf"),
+            // `flags register` against the local flag store; in Azure the deploy runs it.
+            "flags-register" => new Twin("none - the deploy runs `flags register`", null),
             _ => new Twin("Container App", $"containerapp.{name}.tf"),
         },
         "ViteApp" or "JavaScriptApp" => new Twin("Static Web App with the API as its linked backend", "frontend.react.tf"),
@@ -36,6 +39,9 @@ internal static class InfraMap
         "AzureServiceBus" or "RabbitMQ" => new Twin("Azure Service Bus", "servicebus.tf"),
         "Keycloak" => new Twin("Entra External ID", "auth.entra-external.tf"),
         "Redis" => new Twin("Azure Managed Redis", "cache.redis.tf"),
+
+        // Only the feature flag store has a twin; any other storage account is a gap in the map.
+        "AzureStorage" => name == "flagstorage" ? new Twin("the shared Azure Table of feature flags, read by the API", "flags.tf") : null,
 
         // The data store is checked against the manifest's dbProvider, not per call: the live
         // AppHost declares every provider's branch, and a scaffold's database.tf names one module.

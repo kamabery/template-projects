@@ -24,6 +24,7 @@ resource group
 │   └── appdb, and eventstore when include_events
 ├── service bus namespace + widget-completed queue       servicebus.tf            (events only)
 ├── function app: consumer   Flex Consumption + storage functions.tf             (events only)
+├── role: read the shared feature flag table             flags.tf                 (flags_table set)
 ├── static web app: react           Standard + linked  frontend.react.tf        (react only)
 └── static web app: blazor          Free, cross-origin frontend.blazor-web.tf   (blazor web only)
 ```
@@ -34,7 +35,7 @@ resource group
 | --- | --- |
 | **Front end to API** | A scaffold has one front end. React's Static Web App **links** the API container app as a backend, so the browser calls a same-origin `/api` — the same shape Vite's proxy gives in development. Blazor WebAssembly instead calls the API's own address cross-origin, which is also what it does in development, and is why it is the one client that needs CORS. Each deployed front end therefore reaches the API the same way it does locally. |
 | **Network** | Public endpoints with firewall rules. No VNet, no private endpoints, no private DNS. Cheap, fast to apply, and reachable from a laptop — which is what a scaffold should be. Moving to private networking is a real change, not a flag. |
-| **Identity** | One user-assigned managed identity, granted `AcrPull`, `Key Vault Secrets User`, `Azure Service Bus Data Owner` and, on the Functions storage account, `Storage Blob Data Owner`. Database credentials are generated here, stored in Key Vault, and referenced by the container apps by URI. No credential is an app setting. |
+| **Identity** | One user-assigned managed identity, granted `AcrPull`, `Key Vault Secrets User`, `Azure Service Bus Data Owner` and, on the Functions storage account, `Storage Blob Data Owner`, and, when `flags_table` names a feature flag store, `Storage Table Data Reader` on that one table (`flags.tf`). Database credentials are generated here, stored in Key Vault, and referenced by the container apps by URI. No credential is an app setting. |
 | **State** | HCP Terraform. `backend.tf` is an empty `cloud {}` block; the organization, project and workspace come from `TF_CLOUD_ORGANIZATION`, `TF_CLOUD_PROJECT` and `TF_WORKSPACE`, so nothing about who runs it is baked into a scaffold. Runs execute in HCP with dynamic Azure credentials. A gitignored `backend_override.tf` with `backend "local" {}` gives local state for experiments. |
 | **Environments** | `envs/dev.tfvars` and `envs/staging.tfvars`, plus `envs/ephemeral.tfvars` for a factory job's preview (`environment = j<NNN>`, scale to zero, tagged `ephemeral`). One HCP workspace per environment, `<repository>-<environment>`. **No production**: `guards.tf` refuses `prod`, and nothing here deploys one. `RESOURCE-MAP.md` lists the Azure twin of every local resource; `aspire-addon infra check` enforces it and `infra adopt` brings an older scaffold's pack-owned infra files forward. |
 | **Deploying** | `.github/workflows/deploy.yml`, dispatch only. Merging to `main` deploys nothing; dev and staging are ready and wait for a person to run them. |
