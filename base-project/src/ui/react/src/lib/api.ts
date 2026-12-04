@@ -31,6 +31,11 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T
 }
 
+/** Every feature flag, evaluated by the server for this caller (see lib/flags.ts). */
+export function fetchFlags(signal?: AbortSignal): Promise<Record<string, boolean>> {
+  return getJson<Record<string, boolean>>('/Flags', signal)
+}
+
 export function fetchWidgets(signal?: AbortSignal): Promise<Array<Widget>> {
   return getJson<Array<Widget>>('/Widgets', signal)
 }

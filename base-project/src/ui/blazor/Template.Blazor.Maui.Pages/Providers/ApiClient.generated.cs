@@ -17,7 +17,16 @@ namespace Template.Blazor.Maui.Pages.Providers
     [System.CodeDom.Compiler.GeneratedCode("Refitter", "2.2.0.0")]
     public partial interface IApi
     {
+        /// <summary>Every feature flag, evaluated for the caller</summary>
+        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
+        [Headers("Accept: application/json, text/json, text/plain")]
+        [Get("/Flags")]
+        Task<IDictionary<string, bool>> GetFlags(CancellationToken cancellationToken = default);
+
         /// <summary>List every widget</summary>
+        /// <param name="lowStockOnly">Only low-stock widgets. Behind the widgets.low-stock-filter flag: ignored while it is off.</param>
         /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
         /// <returns>OK</returns>
         /// <exception cref="ApiException">
@@ -35,7 +44,7 @@ namespace Template.Blazor.Maui.Pages.Providers
         /// </exception>
         [Headers("Accept: application/json, text/json, text/plain")]
         [Get("/Widgets")]
-        Task<ICollection<Widget>> GetWidgets(CancellationToken cancellationToken = default);
+        Task<ICollection<Widget>> GetWidgets([Query] bool? lowStockOnly, CancellationToken cancellationToken = default);
 
         /// <summary>Get one widget by its id</summary>
         /// <param name="id">id parameter</param>

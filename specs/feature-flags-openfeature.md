@@ -122,3 +122,18 @@ how a scaffold declares, reads and reports flags. It has to stand alone, because
   and `feature_flag.provider.name`. What ai-factory's SRE rule queries holds.
 - **`aspire otel traces` prints no span events**; `aspire export` writes the spans as OTLP JSON with them, so the
   AppHost test reads the export.
+
+**A5 (2026-12-04).**
+- **React:** `ApiFlagProvider` (lib/flags.ts) reads `/api/flags` once when OpenFeature starts it, after `initAuth`, so
+  the token is on the call; an unreachable API leaves every flag at its default. `useLowStockFilter` owns the sample:
+  the toggle exists only while the flag is on, and it filters the live query's rows on the client (the collection
+  already holds every widget; a second query key would buy nothing). The render test needs a DOM, so
+  `@testing-library/react` and `jsdom` came in as dev dependencies, for that one file (`// @vitest-environment jsdom`).
+- **Blazor:** `IFlagClient` (Abstractions) and `ApiFlagClient`, asked on every load, not cached: the server already
+  caches the store. The VM passes `lowStockOnly` to the API, which enforces the flag again.
+- **Blazor drops `aria-pressed="false"`** (a false bool attribute is not rendered), so the new toggle writes the string.
+  The density toggle has the same gap; not fixed here.
+- **`factory check flags` on the scaffold** fails on test files that use made-up keys (`a.flag`, `not-declared`, ...).
+  The fix belongs in the factory (spec 28 step 1: skip test files), not in the tests.
+- **`dotnet refitter`** says "run dotnet tool restore" even after a successful restore when NUGET_PACKAGES is set;
+  `dotnet <cache>/refitter/2.2.0/tools/net10.0/any/refitter.dll --settings-file .refitter` works.

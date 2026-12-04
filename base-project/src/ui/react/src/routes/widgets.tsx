@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useLiveQuery } from '@tanstack/react-db'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
+import { useLowStockFilter } from '@/components/widgets/low-stock-filter'
 import { widgetsCollection } from '@/db/collections'
 import { setDensity, useDensity, type Density } from '@/store/preferences'
 import type { Widget } from '@/lib/api'
@@ -37,6 +38,7 @@ function WidgetsPage() {
   const { data, isLoading, isError } = useLiveQuery((q) =>
     q.from({ widget: widgetsCollection }).orderBy(({ widget }) => widget.name, 'asc'),
   )
+  const { shown, toggle } = useLowStockFilter(data)
 
   return (
     <div className="space-y-6">
@@ -49,6 +51,7 @@ function WidgetsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {toggle}
           <div
             className="flex gap-1 rounded-control border border-border-subtle p-1"
             role="group"
@@ -89,7 +92,7 @@ function WidgetsPage() {
 
       {!isLoading && !isError && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.map((widget) => (
+          {shown.map((widget) => (
             <WidgetCard key={widget.id} widget={widget} density={density} />
           ))}
         </div>
