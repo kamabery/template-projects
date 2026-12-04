@@ -28,6 +28,9 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
 
     <PackageReference Include="Serilog.AspNetCore" />
+
+    <PackageReference Include="OpenFeature" />
+    <PackageReference Include="Azure.Data.Tables" />
   </ItemGroup>
 
 </Project>
