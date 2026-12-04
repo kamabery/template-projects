@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03, not built. Branch `feature/feature-flags`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below). Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -36,6 +36,68 @@ Settle these on a throwaway F1 app in the factory's subscription, record the ans
 5. **Telemetry**: the App Insights connection and OTLP export from F1 pass `factory check telemetry` (roadmap 26/27),
    or the check needs an App Service branch (if so, record it as a roadmap 28 item).
 6. **Cold start**: the first request after idle, which the deploy's smoke and the telemetry check must tolerate.
+
+### Spike answers (2026-12-04)
+
+Run in the factory's subscription ("Azure subscription 1", signed in as factory-admin) in `rg-spike-f1`, then deleted
+(the group and its purged Key Vault: nothing left). None of the answers is "stop".
+
+1. **Linux F1 runs the template's API, both ways.**
+   - **A custom container:** a public image served 200 on F1.
+   - **As code:** `dotnet publish -r linux-x64 --self-contained false`, about 25 MB zipped to 9.8 MB, then
+     `az webapp deploy --type zip` with runtime `DOTNETCORE:10.0`. The startup command is
+     `mkdir -p /home/data && dotnet template.api.dll`.
+   - **The template's API** answered `/alive`, `/health`, `/api/flags` and `/Widgets` on SQLite at
+     `/home/data/app.db`. `/home` is the only persisted path.
+   - **Production mode** returned 500 from `/Widgets` until the schema exists. That is the same as on Container Apps:
+     nothing migrates at startup, and the deploy's `dotnet ef database update` does it.
+   - **Peak working set** about 141 MB of the 1 GB, and about 12 CPU-seconds per 5 minutes under light reads, so
+     F1's 60 CPU-minutes a day is not the limit for one small app.
+   - **Code deploy is the simpler path:** no container registry, which F1's budget would otherwise pay for.
+2. **The SPA: serve it from the API, on the same app.** This is a recommendation, not proven live.
+   - The API serves no static files today. It needs `UseDefaultFiles`, static files over `wwwroot` and a fallback to
+     `index.html`, with the React build (or Blazor's WASM output) published into `wwwroot`.
+   - That gives one resource and the same origin, so no CORS.
+   - The API already answers under `/api` (`/api/flags` and `/flags` both work). The deploy's
+     `<react_url>/api/health` therefore holds with `react_url` = the app's URL.
+   - A free Static Web App cannot link a backend (that needs Standard), so it would be cross-origin and add a
+     resource.
+3. **Limits.**
+   - **This subscription has no F1 quota in centralus, eastus or eastus2.** Plan creation fails with "Current Limit
+     (F1 App Service instances): 0", and needs a quota request.
+   - **westus2 accepted two F1 plans.** One F1 plan ran two apps side by side (the container sample and the API).
+   - **So `appservice-free` needs its own region default (westus2), not the template's centralus.** The scaffold
+     docs should say so.
+   - **Preview shape:** previews can either share one F1 plan or get one each. A shared plan shares its 60
+     CPU-minutes a day; a plan each costs a plan per preview, but F1 plans are free. Kurt's call (see B2).
+4. **Managed identity and Key Vault references work on F1.**
+   - The setup: a system-assigned identity with Key Vault Secrets User on an RBAC vault.
+   - The reference `@Microsoft.KeyVault(VaultName=…;SecretName=…)` reported `Resolved`
+     (`config/configreferences/appsettings`).
+5. **Telemetry works.**
+   - With `APPLICATIONINSIGHTS_CONNECTION_STRING` set, servicedefaults' Azure Monitor exporter sent requests,
+     dependencies and traces.
+   - The `feature_flag.evaluation` events arrived too, queried by Application Insights app id: the path
+     `factory check telemetry` uses.
+   - **No App Service branch is needed in the factory.** Deploy reads only IaC outputs (`api_url`,
+     `react_url`/`blazor_web_url`, `application_insights_app_id`, `trace_page_path`), so an `appservice.tf` that
+     emits the same outputs works unchanged.
+   - **For roadmap 28 (finding 1):** App Service writes `feature_flag.result.value` as `False`/`True`, capitalized,
+     where Aspire shows `false`/`true`. The SRE rule and its KQL should compare without regard to case.
+   - **For roadmap 28 (finding 2):** every start logs a `GET /robots933456.txt` 404 request. That is App Service's
+     warm-up probe, not an application error.
+6. **Cold start.**
+   - The first request after 25 idle minutes took **43 s**. A restart took 35 s to its first 200.
+   - About 31 s of each start is the platform updating CA certificates before the app runs.
+   - Warm requests take about 0.4 to 0.5 s.
+   - **The deploy's smoke and the telemetry proof must allow 60 s or more for the first request** to an
+     `appservice-free` app.
+
+Smaller findings:
+- `az monitor app-insights` needs an extension that prompts to install. Under automation, a failed prompt once wrote
+  the az error text into the connection-string setting and crashed the app's start. Use ARM directly (`az rest`) or
+  Terraform.
+- Git Bash rewrites `/subscriptions/...` scopes: use `MSYS_NO_PATHCONV=1`.
 
 ## Scope
 
