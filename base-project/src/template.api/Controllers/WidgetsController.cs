@@ -53,7 +53,7 @@ public class WidgetsController(
         // same set every time until the seed goes stale.
         var all = await widgets.GetAllAsync(cancellationToken);
 
-        // The template's sample feature flag (flags.json, docs/FLAGS.md): the filter ships dark. While the flag is off
+        // The scaffold's sample feature flag (flags.json, docs/FLAGS.md): the filter ships dark. While the flag is off
         // the parameter is ignored, as if the feature did not exist; a human turns it on per environment.
         if (lowStockOnly && await flags.GetBooleanValueAsync("widgets.low-stock-filter", false, FlagContext.For(User), cancellationToken: cancellationToken))
         {

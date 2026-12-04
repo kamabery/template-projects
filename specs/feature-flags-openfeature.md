@@ -147,3 +147,15 @@ how a scaffold declares, reads and reports flags. It has to stand alone, because
 - **The table is not created here.** It is shared by every environment; who makes it is spec 28 step 4's to settle.
 - **`infra check` had two A3 gaps:** `AddAzureStorage("flagstorage")` had no row, and `AddCSharpApp("flags-register")`
   would have demanded a `containerapp.flags-register.tf`. Both are now in InfraMap and RESOURCE-MAP.md.
+
+**A7 (2026-12-04).**
+- **`docs/FLAGS.md`** ships in every scaffold (staging flattens `base-project/docs/`): adding, turning on, local Azurite,
+  `flags_table`, telemetry (span events are in `traces`), removing, and what to keep when the sample goes.
+- **The bare token `template`** had slipped into `flags.json` (`"owner": "template"`) and four comments; `dotnet new`
+  rewrites it to the project name. Now "scaffold". No guard caught it: staging's prose guard covers `.tf` only.
+- **Scaffold matrix, from a pack staged off this branch, in an isolated template hive** (`DOTNET_CLI_HOME`):
+  - A: `aspire-base --dbProvider sqlite --resource Product` + `aspire-ui-react`: the key became
+    `products.low-stock-filter` everywhere and no `Widget` survives; api 139, React 15 and build, AppHost compiles,
+    `factory check flags --flag products.low-stock-filter` and `aspire-addon infra check` pass.
+  - B: `aspire-base --dbProvider postgres` + `aspire-ui-blazor --web true --maui false`: api 140, Blazor 99,
+    AppHost compiles, both checks pass. MAUI rows not run.

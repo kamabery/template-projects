@@ -43,7 +43,7 @@ export class ApiFlagProvider implements Provider {
       : { value: defaultValue, reason: StandardResolutionReasons.ERROR, errorCode: ErrorCode.FLAG_NOT_FOUND }
   }
 
-  // The template's flags are booleans (flags.json); any other type reads as its default.
+  // The scaffold's flags are booleans (flags.json); any other type reads as its default.
   resolveStringEvaluation(_flagKey: string, defaultValue: string): ResolutionDetails<string> {
     return notBoolean(defaultValue)
   }

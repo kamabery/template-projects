@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { Widget } from '@/lib/api'
 
 /**
- * The template's sample feature flag (flags.json, docs/FLAGS.md): a Low stock only toggle on the widget list, there
+ * The scaffold's sample feature flag (flags.json, docs/FLAGS.md): a Low stock only toggle on the widget list, there
  * only while `widgets.low-stock-filter` is on. Off, the list is every widget and there is no toggle, as if the feature
  * did not exist. Delete this with the flag once you have one of your own.
  */

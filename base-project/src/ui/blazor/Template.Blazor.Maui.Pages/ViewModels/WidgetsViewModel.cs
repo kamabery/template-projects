@@ -88,7 +88,7 @@ public partial class WidgetsViewModel(
 
         try
         {
-            // The template's sample feature flag (flags.json, docs/FLAGS.md). The API enforces it too: while it is off
+            // The scaffold's sample feature flag (flags.json, docs/FLAGS.md). The API enforces it too: while it is off
             // lowStockOnly is ignored there, so a stale toggle cannot reach a dark feature.
             IsLowStockFilterOn = await flags.IsEnabledAsync("widgets.low-stock-filter");
             Widgets = [.. await api.GetWidgets(IsLowStockFilterOn && LowStockOnly ? true : null)];
