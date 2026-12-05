@@ -55,6 +55,10 @@ builder.Services.AddSingleton<HarnessFaultInjector>();
 
 var app = builder.Build();
 
+// A built UI in wwwroot (hosting appservice-free) is served from here, on the API's own origin. Off otherwise.
+// First, so a browser navigation gets the UI before /api is stripped. See SpaHostingConfigurator.
+app.UseSpaHosting();
+
 // React's Static Web App links this API as its backend and forwards /api/* with the prefix intact,
 // where Vite's proxy and Aspire's YARP strip it. UsePathBase strips it when present and passes
 // every other request through, so one pipeline serves all three. UseRouting has to follow it, or

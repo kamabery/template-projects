@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) and 3 (`--dbProvider none`) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) 3 (`--dbProvider none`) and 4 (the API serves the UI) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -151,3 +151,19 @@ Smaller findings:
   - **A** (sqlite + Product) and **P** (postgres): unchanged at API 139 and 140.
   - **Open for B5:** `infra check` reports that a `none` scaffold's `database.tf` must use
     `./modules/database-none`. That module and its `dbProviderModule` case are the IaC step.
+
+**B4 (2026-12-05): the API serves the built UI.**
+- **`SpaHostingConfigurator`, off unless `wwwroot/index.html` exists.** Under Aspire nothing changes: Vite and the
+  Blazor hosts serve the UI, and the API has no wwwroot. The deploy (B5/B6) publishes the React `dist`, or Blazor's
+  published `wwwroot`, into the API's wwwroot.
+- **One origin, the API under `/api` only.** The UI's client routes overlap the controllers' (`/widgets` is also
+  `/Widgets`), so a GET that accepts `text/html`, outside `/api` and `/api-*` and with no file extension, is
+  rewritten to `index.html` before routing. Swagger's `/api-docs` stays the API's page; a missing file is still a 404.
+- **`.dat` is served** (Blazor WebAssembly's ICU data), which the default content types leave out.
+- **Tests:** `SpaHostingTests` (11), each guard seen red on its own. API 171.
+- **Matrix:** C API 166, AppHost 5/5, React 15 and build, `check flags` passes; A API 150. In C, the real React build
+  copied into wwwroot, with the API alone on Azurite, served `/` and the deep link `/products` as the app, its hashed
+  JS asset, `/api/Products` with the seed, `/api/flags` and `/api-docs`.
+- **Seen once, not B4's:** row C's first AppHost run failed `A_read_logs_under_its_trace_with_the_entity_id` (spec
+  PR #15's test), then passed twice. It reads the logs once after the trace arrives, so a late log batch fails it; it
+  should poll as the flag export helper now does. A follow-up, not in this spec.
