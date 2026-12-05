@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below). Branch `feature/appservice-free`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); step 2 (`TableWidgetRepository`, `Database:Provider=none`) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -109,7 +109,7 @@ Smaller findings:
   `RESOURCE-MAP.md` gets the new resources.
 - **`--dbProvider none`** in `aspire-base`: no EF Core packages, no migrations projects, and no database resource in the
   AppHost (Azurite Tables instead). The Widget sample runs on a `TableWidgetRepository`. It keeps the same
-  `IWidgetRepository` seam, so the API, the UI and their tests are unchanged.
+  `IRepository<Widget>` seam, so the API, the UI and their tests are unchanged.
 - **The deploy path** the factory calls (whatever `tooling` / IaC outputs the factory reads for a preview URL) returns the
   F1 app's URL, so factory deploy step 7b and the smoke work unchanged, or the gaps are listed for roadmap 28.
 - **Docs**: when to pick `appservice-free` (one small app, low traffic, cold starts OK) and its limits.

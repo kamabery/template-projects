@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using template.data.Repositories;
 
 namespace template.data;
 
@@ -35,13 +36,40 @@ public static class WidgetSeeder
 
         // Names are taken in order rather than at random because the column is uniquely indexed,
         // and five random draws from ten would collide often enough to matter.
-        context.Widgets.AddRange(Enumerable.Range(0, 5).Select(index => new Widget
+        context.Widgets.AddRange(Sample(today));
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The same rule through the repository, for a store with no DbContext (Database:Provider=none, an Azure Table).
+    /// </summary>
+    public static async Task SeedAsync(IRepository<Widget> widgets, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var existing = await widgets.GetAllAsync(cancellationToken);
+
+        if (existing.Count > 0 && existing.Max(w => w.UpdatedOn) >= today)
+        {
+            return;
+        }
+
+        foreach (var widget in existing)
+        {
+            await widgets.DeleteAsync(widget.Id, cancellationToken);
+        }
+
+        foreach (var widget in Sample(today))
+        {
+            await widgets.AddAsync(widget, cancellationToken);
+        }
+    }
+
+    private static IEnumerable<Widget> Sample(DateOnly today) =>
+        Enumerable.Range(0, 5).Select(index => new Widget
         {
             Name = Names[index],
             Quantity = Random.Shared.Next(0, 25),
             UpdatedOn = today.AddDays(-index)
-        }));
-
-        await context.SaveChangesAsync(cancellationToken);
-    }
+        });
 }

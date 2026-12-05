@@ -1,3 +1,7 @@
+//#if (dbProvider == "none")
+using Azure.Data.Tables;
+using Azure.Identity;
+//#endif
 using Microsoft.EntityFrameworkCore;
 //#if (dbProvider == "sqlite")
 using OpenTelemetry.Trace;
@@ -28,6 +32,25 @@ public static class PersistenceConfigurator
     public static IHostApplicationBuilder ConfigurePersistenceBuilder(this IHostApplicationBuilder builder)
     {
         var provider = builder.Configuration[DatabaseProvider.ConfigurationKey] ?? DatabaseProvider.Default;
+
+//#if (dbProvider == "none")
+        if (DatabaseProvider.IsNone(provider))
+        {
+            // No SQL database: the Widgets live in an Azure Table. The same appdb connection name as the SQL
+            // providers, holding Azurite's connection string under the AppHost or the account's table endpoint when
+            // deployed (signed in as the app's managed identity). Keyed, because the flag registrar takes the
+            // unkeyed TableClient and must never be handed this one.
+            var connection = builder.Configuration.GetConnectionString(DatabaseProvider.ConnectionName)
+                ?? "UseDevelopmentStorage=true";
+            var table = connection.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                ? new TableClient(new Uri(connection), TableWidgetRepository.TableName, new DefaultAzureCredential())
+                : new TableClient(connection, TableWidgetRepository.TableName);
+            builder.Services.AddKeyedSingleton(TableWidgetRepository.TableName, table);
+            builder.Services.AddScoped<IRepository<Widget>>(sp =>
+                new TableWidgetRepository(sp.GetRequiredKeyedService<TableClient>(TableWidgetRepository.TableName)));
+            return builder;
+        }
+//#endif
 
         // Each provider is its own conditional region rather than one if/else chain. The regions are
         // mutually exclusive at run time, so this workspace behaves exactly as a chain would; a
@@ -71,7 +94,7 @@ public static class PersistenceConfigurator
 //#endif
 
 //#if (dbProvider == "postgres")
-        if (!DatabaseProvider.IsSqlite(provider) && !DatabaseProvider.IsSqlServer(provider))
+        if (!DatabaseProvider.IsSqlite(provider) && !DatabaseProvider.IsSqlServer(provider) && !DatabaseProvider.IsNone(provider))
         {
             builder.AddNpgsqlDbContext<AppDbContext>(
                 DatabaseProvider.ConnectionName,
@@ -108,6 +131,18 @@ public static class PersistenceConfigurator
         }
 
         await using var scope = app.Services.CreateAsyncScope();
+
+//#if (dbProvider == "none")
+        // No schema to migrate: the table is made if missing (Azurite starts empty; in Azure the IaC owns it), then
+        // seeded through the repository by the same staleness rule.
+        if (DatabaseProvider.IsNone(app.Configuration[DatabaseProvider.ConfigurationKey]))
+        {
+            await app.Services.GetRequiredKeyedService<TableClient>(TableWidgetRepository.TableName).CreateIfNotExistsAsync();
+            await WidgetSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<IRepository<Widget>>());
+            return app;
+        }
+//#endif
+
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         if (context.Database.GetMigrations().Any())

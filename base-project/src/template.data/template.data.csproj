@@ -24,6 +24,8 @@
     <!-- EF Core only. The providers belong to the projects that actually generate provider-specific
          SQL (the two migrations projects) and to template.api, which picks between them. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <!-- The table store behind Database:Provider=none (TableWidgetRepository). -->
+    <PackageReference Include="Azure.Data.Tables" />
   </ItemGroup>
 
 </Project>
