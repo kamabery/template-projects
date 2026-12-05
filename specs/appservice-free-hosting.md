@@ -69,7 +69,7 @@ Run in the factory's subscription ("Azure subscription 1", signed in as factory-
    - **So `appservice-free` needs its own region default (westus2), not the template's centralus.** The scaffold
      docs should say so.
    - **Preview shape:** previews can either share one F1 plan or get one each. A shared plan shares its 60
-     CPU-minutes a day; a plan each costs a plan per preview, but F1 plans are free. Kurt's call (see B2).
+     CPU-minutes a day; a plan each costs a plan per preview, but F1 plans are free. **Kurt chose a plan per preview (2026-12-05)**: each `j<NNN>` gets its own F1 plan and app, made and destroyed with its workspace.
 4. **Managed identity and Key Vault references work on F1.**
    - The setup: a system-assigned identity with Key Vault Secrets User on an RBAC vault.
    - The reference `@Microsoft.KeyVault(VaultName=…;SecretName=…)` reported `Resolved`
