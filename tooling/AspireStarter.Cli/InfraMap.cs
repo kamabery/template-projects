@@ -40,8 +40,14 @@ internal static class InfraMap
         "Keycloak" => new Twin("Entra External ID", "auth.entra-external.tf"),
         "Redis" => new Twin("Azure Managed Redis", "cache.redis.tf"),
 
-        // Only the feature flag store has a twin; any other storage account is a gap in the map.
-        "AzureStorage" => name == "flagstorage" ? new Twin("the shared Azure Table of feature flags, read by the API", "flags.tf") : null,
+        // The feature flag store, and the data store of a dbProvider none scaffold (its Widgets in an Azure Table);
+        // any other storage account is a gap in the map.
+        "AzureStorage" => name switch
+        {
+            "flagstorage" => new Twin("the shared Azure Table of feature flags, read by the API", "flags.tf"),
+            "datastorage" => new Twin("the data store: an Azure Table (dbProvider none)", "database.tf"),
+            _ => null,
+        },
 
         // The data store is checked against the manifest's dbProvider, not per call: the live
         // AppHost declares every provider's branch, and a scaffold's database.tf names one module.

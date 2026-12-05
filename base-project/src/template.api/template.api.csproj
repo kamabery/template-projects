@@ -37,10 +37,12 @@
          project (the migrations themselves live in the template.api.migrations.* projects),
          and the tooling needs this reference to build the model. PrivateAssets keeps it out of
          the build output and off anything that references this project. -->
+    <!--#if (dbProvider != "none") -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!--#endif -->
   </ItemGroup>
 
   <ItemGroup>

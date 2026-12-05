@@ -77,17 +77,12 @@ public sealed class WidgetsControllerTests : IAsyncLifetime
     {
         // The one test that would fail if the controller went back to generating rows in
         // process: it writes a row the seeder did not create and expects to see it served.
-        await _factory.WithDbContextAsync(async context =>
+        await _factory.WithWidgetsAsync(widgets => widgets.AddAsync(new Widget
         {
-            context.Widgets.Add(new Widget
-            {
-                Name = "Written by the test",
-                Quantity = 42,
-                UpdatedOn = DateOnly.FromDateTime(DateTime.Now)
-            });
-
-            await context.SaveChangesAsync();
-        });
+            Name = "Written by the test",
+            Quantity = 42,
+            UpdatedOn = DateOnly.FromDateTime(DateTime.Now)
+        }));
 
         var widgets = await GetWidgetsAsync();
 

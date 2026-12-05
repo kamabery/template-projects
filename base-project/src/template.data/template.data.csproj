@@ -23,9 +23,13 @@
   <ItemGroup>
     <!-- EF Core only. The providers belong to the projects that actually generate provider-specific
          SQL (the two migrations projects) and to template.api, which picks between them. -->
+    <!--#if (dbProvider != "none") -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
-    <!-- The table store behind Database:Provider=none (TableWidgetRepository). -->
+    <!--#endif -->
+    <!--#if (dbProvider == "none") -->
+    <!-- The table store behind Database:Provider=none (TableWidgetRepository): no EF at all. -->
     <PackageReference Include="Azure.Data.Tables" />
+    <!--#endif -->
   </ItemGroup>
 
 </Project>

@@ -2,8 +2,10 @@
 using Azure.Data.Tables;
 using Azure.Identity;
 //#endif
+//#if (dbProvider != "none")
 using Microsoft.EntityFrameworkCore;
-//#if (dbProvider == "sqlite")
+//#endif
+//#if (dbProvider == "sqlite" || dbProvider == "none")
 using OpenTelemetry.Trace;
 //#endif
 using template.data;
@@ -48,6 +50,13 @@ public static class PersistenceConfigurator
             builder.Services.AddKeyedSingleton(TableWidgetRepository.TableName, table);
             builder.Services.AddScoped<IRepository<Widget>>(sp =>
                 new TableWidgetRepository(sp.GetRequiredKeyedService<TableClient>(TableWidgetRepository.TableName)));
+
+            // A table read's dependency span, as EF Core's instrumentation gives the sqlite branch one: the Azure
+            // SDK's own sources, behind its opt-in switch. Each call is a Client span tagged
+            // az.namespace=Microsoft.Tables - the Azure Monitor distro turns the same sources on in Azure.
+            AppContext.SetSwitch("Azure.Experimental.EnableActivitySource", true);
+            builder.Services.ConfigureOpenTelemetryTracerProvider(
+                tracing => tracing.AddSource("Azure.Data.Tables.*", "Azure.Core.Http"));
             return builder;
         }
 //#endif
@@ -103,8 +112,10 @@ public static class PersistenceConfigurator
         }
 //#endif
 
+//#if (dbProvider != "none")
         // Open-generic, so IRepository<Thing> resolves for any entity without a line per entity.
         builder.Services.AddScoped(typeof(IRepository<>), typeof(EfRepository<>));
+//#endif
 
         return builder;
     }
@@ -135,7 +146,7 @@ public static class PersistenceConfigurator
 //#if (dbProvider == "none")
         // No schema to migrate: the table is made if missing (Azurite starts empty; in Azure the IaC owns it), then
         // seeded through the repository by the same staleness rule.
-        if (DatabaseProvider.IsNone(app.Configuration[DatabaseProvider.ConfigurationKey]))
+        if (DatabaseProvider.IsNone(app.Configuration[DatabaseProvider.ConfigurationKey] ?? DatabaseProvider.Default))
         {
             await app.Services.GetRequiredKeyedService<TableClient>(TableWidgetRepository.TableName).CreateIfNotExistsAsync();
             await WidgetSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<IRepository<Widget>>());
@@ -143,6 +154,7 @@ public static class PersistenceConfigurator
         }
 //#endif
 
+//#if (dbProvider != "none")
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         if (context.Database.GetMigrations().Any())
@@ -155,6 +167,7 @@ public static class PersistenceConfigurator
         }
 
         await WidgetSeeder.SeedAsync(context);
+//#endif
 
         return app;
     }

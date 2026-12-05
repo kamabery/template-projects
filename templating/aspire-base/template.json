@@ -61,6 +61,11 @@
           "choice": "sqlite",
           "displayName": "SQLite",
           "description": "A local file. No container and no Docker, so `aspire run` comes up anywhere - at the cost of the EF health check the container integrations register."
+        },
+        {
+          "choice": "none",
+          "displayName": "None (Azure Table)",
+          "description": "No SQL database: the sample's rows live in an Azure Table (Azurite locally) and no EF Core is scaffolded. For App Service F1 hosting, which has no free SQL."
         }
       ]
     },
@@ -79,6 +84,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "\"Provider\": \"sqlite\""
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "\"Provider\": \"none\""
           },
           {
             "condition": "",
@@ -102,6 +111,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "Default = Sqlite;"
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "Default = None;"
           },
           {
             "condition": "",
@@ -151,6 +164,10 @@
             "value": "[\"Database:Provider\"] ?? \"sqlite\""
           },
           {
+            "condition": "(dbProvider == 'none')",
+            "value": "[\"Database:Provider\"] ?? \"none\""
+          },
+          {
             "condition": "",
             "value": "[\"Database:Provider\"] ?? \"postgres\""
           }
@@ -173,6 +190,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "\"dbProvider\": \"sqlite\""
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "\"dbProvider\": \"none\""
           },
           {
             "condition": "",
@@ -264,6 +285,23 @@
           "exclude": [
             "src/template.api.migrations.sqlite/**",
             "IaC/modules/database-sqlite/**"
+          ]
+        },
+        {
+          "//": "dbProvider none (spec B): no EF Core, so the DbContext, its repository, its design-time factory and the EF seeder's tests go; the table store's files ship only with it.",
+          "condition": "(dbProvider == 'none')",
+          "exclude": [
+            "src/template.data/AppDbContext.cs",
+            "src/template.data/Repositories/EfRepository.cs",
+            "src/template.api/Data/**",
+            "tests/template.api.tests/Harness/WidgetSeederTests.cs"
+          ]
+        },
+        {
+          "condition": "(dbProvider != 'none')",
+          "exclude": [
+            "src/template.data/Repositories/TableWidgetRepository.cs",
+            "tests/template.api.tests/Tables/**"
           ]
         }
       ]

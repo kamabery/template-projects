@@ -34,7 +34,10 @@ public class TablePersistenceWiringTests
         using var scope = services.CreateScope();
 
         scope.ServiceProvider.GetRequiredService<IRepository<Widget>>().ShouldBeOfType<TableWidgetRepository>();
+//#if (dbProvider != "none")
+        // Workspace only: a none scaffold has no AppDbContext type at all, which says the same thing more strongly.
         scope.ServiceProvider.GetService<AppDbContext>().ShouldBeNull();
+//#endif
     }
 
     [Theory]

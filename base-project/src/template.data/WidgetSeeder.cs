@@ -1,5 +1,9 @@
+//#if (dbProvider != "none")
 using Microsoft.EntityFrameworkCore;
+//#endif
+//#if (dbProvider == "none")
 using template.data.Repositories;
+//#endif
 
 namespace template.data;
 
@@ -20,6 +24,7 @@ public static class WidgetSeeder
         "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett"
     ];
 
+//#if (dbProvider != "none")
     public static async Task SeedAsync(AppDbContext context, CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -40,7 +45,9 @@ public static class WidgetSeeder
 
         await context.SaveChangesAsync(cancellationToken);
     }
+//#endif
 
+//#if (dbProvider == "none")
     /// <summary>
     /// The same rule through the repository, for a store with no DbContext (Database:Provider=none, an Azure Table).
     /// </summary>
@@ -64,6 +71,7 @@ public static class WidgetSeeder
             await widgets.AddAsync(widget, cancellationToken);
         }
     }
+//#endif
 
     private static IEnumerable<Widget> Sample(DateOnly today) =>
         Enumerable.Range(0, 5).Select(index => new Widget

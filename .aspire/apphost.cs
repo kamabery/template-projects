@@ -91,6 +91,18 @@ if (databaseProvider.Equals("sqlserver", StringComparison.OrdinalIgnoreCase))
 }
 //#endif
 
+//#if (dbProvider == "none")
+if (databaseProvider.Equals("none", StringComparison.OrdinalIgnoreCase))
+{
+    // No SQL database (App Service F1 hosting): the Widgets live in an Azure Table, on Azurite here. The API reads
+    // the emulator's connection string as ConnectionStrings:appdb, the same key the SQL branches fill, and creates
+    // and seeds the table at startup. "datastorage" is the name aspire-addon infra check maps to database.tf.
+    appdb = builder.AddAzureStorage("datastorage")
+                   .RunAsEmulator()
+                   .AddTables("appdb");
+}
+//#endif
+
 // The API picks up the OTEL_* environment variables the AppHost injects and wires them up in
 // AddServiceDefaults() (see template.servicedefaults).
 //

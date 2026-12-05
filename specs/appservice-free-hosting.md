@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); step 2 (`TableWidgetRepository`, `Database:Provider=none`) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) and 3 (`--dbProvider none`) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -131,3 +131,23 @@ Smaller findings:
 - The spike answers are recorded above, and none of them is "stop".
 - A `--dbProvider none` + `appservice-free` scaffold deploys to F1, serves its UI and API, passes the smoke, and is destroyed.
 - The PR is merged in template-projects together with spec A, or after it.
+
+## Progress
+
+**B3 (2026-12-05): `--dbProvider none`.**
+- **A `none` scaffold has no EF Core:** no DbContext, EF repository, design-time factory, migrations project or EF
+  package. It carries `TableWidgetRepository`, and its Development startup creates and seeds the table.
+- **Its AppHost runs Azurite tables:** `datastorage`/`appdb`, which `aspire-addon infra check` maps to `database.tf`.
+- **Its API suite** runs on an in-memory repository (one per `ApiFactory`, as the SQLite connection is), so it still
+  needs no Docker. Tests now seed through `IRepository<Widget>` on every provider.
+- **A table read has a dependency span.** The configurator turns on the Azure SDK's sources (`Azure.Data.Tables.*`,
+  `Azure.Core.Http`), as the sqlite branch turns on EF's. Each call is a Client span tagged
+  `az.namespace=Microsoft.Tables`, the tag the Azure Monitor distro uses, and the AppHost test accepts it as the
+  store's span for `none`.
+- **Matrix, from a pack of this branch in an isolated hive:**
+  - **C** (`--dbProvider none --resource Product` + React): API 155, AppHost 5/5, React 15 and build, AppHost
+    compiles, `factory check flags` passes. Its API also served `/Products` from a real Azurite, and `aspire run`
+    brought `api` up healthy on the emulator.
+  - **A** (sqlite + Product) and **P** (postgres): unchanged at API 139 and 140.
+  - **Open for B5:** `infra check` reports that a `none` scaffold's `database.tf` must use
+    `./modules/database-none`. That module and its `dbProviderModule` case are the IaC step.
