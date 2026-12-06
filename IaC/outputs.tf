@@ -4,11 +4,12 @@ output "resource_group_name" {
 
 output "acr_login_server" {
   description = "Push images here. `az acr build -r <this, without the domain> ...`"
-  value       = azurerm_container_registry.main.login_server
+  value       = local.registry_login_server
 }
 
 output "acr_name" {
-  value = azurerm_container_registry.main.name
+  description = "Null under appservice-free, which has no registry."
+  value       = one(azurerm_container_registry.main[*].name)
 }
 
 output "key_vault_name" {
@@ -16,12 +17,12 @@ output "key_vault_name" {
 }
 
 output "api_url" {
-  value = "https://${azurerm_container_app.api.ingress[0].fqdn}"
+  value = local.api_url
 }
 
 output "api_docs_url" {
   description = "Swagger UI. Not gated on Development, so it works here."
-  value       = "https://${azurerm_container_app.api.ingress[0].fqdn}/api-docs"
+  value       = "${local.api_url}/api-docs"
 }
 
 output "appdb_connection_secret_name" {

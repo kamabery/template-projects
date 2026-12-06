@@ -19,12 +19,16 @@ locals {
   # keep their own.
   on_platform = var.platform != null && var.use_platform && can(regex("^j[0-9]+$", var.environment)) && try(var.platform.location == var.location, false)
 
+  # appservice-free (appservice.tf): the API is a web app, and nothing here makes a Container Apps environment,
+  # container app, registry or Static Web App.
+  on_appservice = var.hosting == "appservice-free"
+
   # What is unique within the shared environment, vault and server carries the preview's id.
   shared_prefix = local.on_platform ? "${local.short_name}-${var.environment}-" : ""
 
-  container_app_environment_id     = local.on_platform ? var.platform.environment_id : azurerm_container_app_environment.main[0].id
-  container_app_environment_name   = local.on_platform ? var.platform.environment_name : azurerm_container_app_environment.main[0].name
-  container_app_environment_domain = local.on_platform ? var.platform.environment_domain : azurerm_container_app_environment.main[0].default_domain
+  container_app_environment_id     = local.on_platform ? var.platform.environment_id : one(azurerm_container_app_environment.main[*].id)
+  container_app_environment_name   = local.on_platform ? var.platform.environment_name : one(azurerm_container_app_environment.main[*].name)
+  container_app_environment_domain = local.on_platform ? var.platform.environment_domain : one(azurerm_container_app_environment.main[*].default_domain)
   log_analytics_workspace_id       = local.on_platform ? var.platform.log_analytics_workspace_id : azurerm_log_analytics_workspace.main[0].id
   key_vault_id                     = local.on_platform ? var.platform.key_vault_id : azurerm_key_vault.main[0].id
   key_vault_output_name            = local.on_platform ? var.platform.key_vault_name : azurerm_key_vault.main[0].name
@@ -40,7 +44,10 @@ locals {
   # keeps the seam
   # open in every scaffold and costs nothing in the ones without an events service - the API simply
   # never calls it.
-  events_internal_url = "https://${local.events_app_name}.internal.${local.container_app_environment_domain}"
+  events_internal_url = local.on_appservice ? null : "https://${local.events_app_name}.internal.${local.container_app_environment_domain}"
+
+  # The API's public address, whichever way it is hosted. The front-end files read it rather than the resource.
+  api_url = local.on_appservice ? "https://${azurerm_linux_web_app.api[0].default_hostname}" : "https://${azurerm_container_app.api[0].ingress[0].fqdn}"
 
   # The first apply happens before any image has been built, so there is nothing in the registry to
   # pull. Rather than make that a documented failure, run a public placeholder until a tag is
@@ -48,7 +55,9 @@ locals {
   placeholder_image = "mcr.microsoft.com/k8se/quickstart:latest"
   use_placeholder   = var.image_tag == null
 
-  api_image = local.use_placeholder ? local.placeholder_image : "${azurerm_container_registry.main.login_server}/${local.base_name}-api:${var.image_tag}"
+  registry_login_server = one(azurerm_container_registry.main[*].login_server)
+
+  api_image = local.use_placeholder ? local.placeholder_image : "${local.registry_login_server}/${local.base_name}-api:${var.image_tag}"
   api_port  = local.use_placeholder ? 80 : 8080
 
   # /alive: the self check only, mapped in every environment by MapDefaultEndpoints(). NOT /health,
@@ -58,7 +67,7 @@ locals {
 
   # Declared here rather than in containerapp.events.tf so that the events add-on file is nothing
   # but resources. Unused - and harmless - in a scaffold with no events slice.
-  events_image = local.use_placeholder ? local.placeholder_image : "${azurerm_container_registry.main.login_server}/${local.base_name}-events:${var.image_tag}"
+  events_image = local.use_placeholder ? local.placeholder_image : "${local.registry_login_server}/${local.base_name}-events:${var.image_tag}"
 
   tags = merge({
     project     = var.project_name

@@ -20,6 +20,17 @@ variable "location" {
   default     = "centralus"
 }
 
+variable "hosting" {
+  description = "Where the API runs. \"containerapps\" (the default): a container app, with the UI on a Static Web App. \"appservice-free\": one Linux App Service F1 plan and web app per environment, deployed as code, serving the UI from its own wwwroot - free, for one small app that tolerates cold starts (docs in README.md). F1 quota is per region: this subscription has it in westus2, so set location = \"westus2\" with it."
+  type        = string
+  default     = "containerapps"
+
+  validation {
+    condition     = contains(["containerapps", "appservice-free"], var.hosting)
+    error_message = "hosting must be \"containerapps\" or \"appservice-free\"."
+  }
+}
+
 variable "subscription_id" {
   description = "Target subscription. Null falls back to ARM_SUBSCRIPTION_ID or the current az login."
   type        = string

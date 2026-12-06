@@ -7,7 +7,7 @@ resource "azuread_application_redirect_uris" "blazor_web" {
   application_id = azuread_application.spa.id
   type           = "SPA"
   redirect_uris = [
-    "https://${azurerm_static_web_app.blazor_web.default_host_name}/authentication/login-callback",
-    "https://${azurerm_static_web_app.blazor_web.default_host_name}/authentication/logout-callback",
+    "${local.blazor_web_url}/authentication/login-callback",
+    "${local.blazor_web_url}/authentication/logout-callback",
   ]
 }

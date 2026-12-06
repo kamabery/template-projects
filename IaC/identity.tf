@@ -11,3 +11,11 @@ resource "azurerm_user_assigned_identity" "app" {
   location            = azurerm_resource_group.main.location
   tags                = local.tags
 }
+
+locals {
+  # DefaultAzureCredential picks the user-assigned identity by its client id. The API needs it when it reads Azure with
+  # its identity: the flag table (flags.tf), or the Widgets table under dbProvider none.
+  api_identity_settings = local.flags_store || module.database.provider_name == "none" ? {
+    AZURE_CLIENT_ID = azurerm_user_assigned_identity.app.client_id
+  } : {}
+}

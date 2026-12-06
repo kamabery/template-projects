@@ -67,7 +67,7 @@ run "a_preview_uses_the_platform" {
     error_message = "A preview on the platform must not create a Container Apps environment: it is ~8 min to create and ~25 to destroy."
   }
   assert {
-    condition     = azurerm_container_app.api.container_app_environment_id == var.platform.environment_id
+    condition     = azurerm_container_app.api[0].container_app_environment_id == var.platform.environment_id
     error_message = "The API must run in the platform's environment."
   }
   assert {
@@ -93,7 +93,7 @@ run "names_cannot_collide_on_the_platform" {
   command = plan
 
   assert {
-    condition     = azurerm_container_app.api.name == "ca-shelf-j012-api"
+    condition     = azurerm_container_app.api[0].name == "ca-shelf-j012-api"
     error_message = "Container app names are unique within an environment, so a preview's carry its id."
   }
   assert {
@@ -122,7 +122,7 @@ run "dev_keeps_its_own_stack" {
     error_message = "The platform is for previews: dev and staging keep their own stack."
   }
   assert {
-    condition     = azurerm_container_app.api.name == "ca-shelf-api" && output.appdb_connection_secret_name == "appdb-connection"
+    condition     = azurerm_container_app.api[0].name == "ca-shelf-api" && output.appdb_connection_secret_name == "appdb-connection"
     error_message = "A stack of its own keeps its names."
   }
   assert {
@@ -139,7 +139,7 @@ run "no_platform_is_a_full_stack" {
   }
 
   assert {
-    condition     = length(azurerm_container_app_environment.main) == 1 && length(azurerm_key_vault.main) == 1 && azurerm_container_app.api.name == "ca-shelf-api"
+    condition     = length(azurerm_container_app_environment.main) == 1 && length(azurerm_key_vault.main) == 1 && azurerm_container_app.api[0].name == "ca-shelf-api"
     error_message = "A subscription with no platform still deploys previews."
   }
   assert {
@@ -183,7 +183,7 @@ run "the_api_gets_the_application_insights_connection_string" {
   command = plan
 
   assert {
-    condition     = contains([for env in azurerm_container_app.api.template[0].container[0].env : env.name], "APPLICATIONINSIGHTS_CONNECTION_STRING")
+    condition     = contains([for env in azurerm_container_app.api[0].template[0].container[0].env : env.name], "APPLICATIONINSIGHTS_CONNECTION_STRING")
     error_message = "The API exports to Application Insights only when APPLICATIONINSIGHTS_CONNECTION_STRING is set; without it the environment is blind."
   }
 }
@@ -198,7 +198,7 @@ run "the_api_probes_alive" {
   }
 
   assert {
-    condition     = azurerm_container_app.api.template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.api.template[0].container[0].readiness_probe[0].path == "/alive"
+    condition     = azurerm_container_app.api[0].template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.api[0].template[0].container[0].readiness_probe[0].path == "/alive"
     error_message = "The API's probes must hit /alive: /health includes the database, and /openapi/v1.json is traced."
   }
 }

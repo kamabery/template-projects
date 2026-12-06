@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) 3 (`--dbProvider none`) and 4 (the API serves the UI) done 2026-12-05. Branch `feature/appservice-free`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) 3 (`--dbProvider none`) and 4 (the API serves the UI) done 2026-12-05; step 5 (the IaC) done 2026-12-06. Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -167,3 +167,29 @@ Smaller findings:
 - **Seen once, not B4's:** row C's first AppHost run failed `A_read_logs_under_its_trace_with_the_entity_id` (spec
   PR #15's test), then passed twice. It reads the logs once after the trace arrives, so a late log batch fails it; it
   should poll as the flag export helper now does. A follow-up, not in this spec.
+
+**B5 (2026-12-06): the IaC.**
+- **`hosting`** (`containerapps` default, `appservice-free`). `appservice.tf`: a Linux F1 plan and web app per
+  environment (`asp-<name>-<env>`, `app-<name>-<env>-<suffix>`), .NET 10 code stack, no always-on, HTTPS only, the
+  app settings the container gets, `ConnectionStrings__appdb` as a Key Vault reference.
+- **Identity: the template's user-assigned one**, with `key_vault_reference_identity_id`, not the system-assigned
+  identity the spike used. It holds its roles before the app exists and is what `flags.tf` and the modules grant.
+  To be proven live in B6.
+- **Counted to zero under appservice-free**, each with a `moved` block so dev and staging do not drift: the
+  Container Apps environment, the API and events container apps, the registry and AcrPull, both Static Web Apps and
+  React's linked backend. `api_url`, `react_url` and `blazor_web_url` are the web app's address; `acr_*` and the
+  deployment tokens are null. Auth redirects read the front-end URL locals.
+- **`guards.tf` refuses** the events slice and sqlite under appservice-free.
+- **`modules/database-none`:** an account with no shared keys, the `widgets` table (substituted with the resource),
+  Storage Table Data Contributor on that table for the app identity, and the table endpoint as the appdb secret.
+  `AZURE_CLIENT_ID` moved from `flags.tf` to `identity.tf`, set when the flag store or the none store needs it.
+- **Templating:** the `dbProviderModule` none case, the module and its test pruned elsewhere, each front end's
+  hosting test shipped with its add-on.
+- **Found and fixed (spec A's):** `tests/flags.tftest.hcl` asserts on the container app's sourceName-named block, so
+  it was rewritten in every scaffold and failed there. It is copyOnly now, like `platform.tftest.hcl`.
+- **Tests:** workspace `terraform test` 57 (was 39), each new run seen red. Matrix, from a pack in an isolated hive:
+  A (sqlite + Product + React) 43, B (postgres + Blazor web) 43, C (none + Product + React) 47, all validate and
+  fmt clean. `infra check` passes on C (B3's open finding). Tooling 133.
+- **Not in B5:** `deploy.yml` (zip deploy, the UI into wwwroot, null `acr_name`, a 60 s first request) and the
+  App Service startup command (Oryx detects the dll; unproven) are B6. The auth add-on's `Auth__*` settings are
+  wired into the container app only. The web app has none yet, and flagboard (F14) needs them.

@@ -25,6 +25,7 @@ resource group
 ├── service bus namespace + widget-completed queue       servicebus.tf            (events only)
 ├── function app: consumer   Flex Consumption + storage functions.tf             (events only)
 ├── role: read the shared feature flag table             flags.tf                 (flags_table set)
+├── app service F1 plan + web app: api, serving the UI  appservice.tf            (appservice-free only)
 ├── static web app: react           Standard + linked  frontend.react.tf        (react only)
 └── static web app: blazor          Free, cross-origin frontend.blazor-web.tf   (blazor web only)
 ```
@@ -153,6 +154,26 @@ most of what makes a preview slow. dev, staging and `use_platform = false` keep 
   The password comes from the connection string Terraform wrote. It gets each database and an explicit
   grant on its `public` schema, which on Azure belongs to `azure_pg_admin`, not the database's owner. A destroy runs in HCP and cannot drop the
   role, so each deploy drops the `preview_*` roles that own no database.
+
+## Hosting on App Service F1
+
+`hosting = "appservice-free"` (default `"containerapps"`) puts the API on one Linux **App Service F1** plan and web app
+per environment, a `j<NNN>` preview included (`appservice.tf`), and plans no Container Apps environment, container app,
+registry or Static Web App. It is free, and meant for one small app with light traffic that tolerates cold starts.
+
+- **Set it with `location = "westus2"`** in `envs/<environment>.tfvars`. F1 quota is per region, and the factory's
+  subscription has it in westus2 only (zero in centralus, eastus and eastus2).
+- **The API is deployed as code**, a zip of `dotnet publish -r linux-x64 --self-contained false`, on the .NET 10
+  stack. There is no image and no registry.
+- **The API serves the UI.** The React `dist`, or Blazor WebAssembly's published `wwwroot`, goes into the API's
+  `wwwroot` on the same origin, so there is no linked backend and no CORS. `react_url` and `blazor_web_url` are the
+  web app's address.
+- **The data store:** `dbProvider` none (a Table in its own account, `modules/database-none`), postgres or sqlserver.
+  `guards.tf` refuses sqlite, whose file share mounts into Container Apps, and the events slice, which needs them.
+- **Limits:** F1 has no always-on, 60 CPU-minutes a day and 1 GB. The first request after idle takes 35-45 s,
+  about 31 s of it the platform's start, so a smoke or a telemetry check must allow 60 s. Custom domains are not
+  supported on F1.
+- Each start logs a `GET /robots933456.txt` 404: that is App Service's warm-up probe, not the application.
 
 ## Things that will bite you
 

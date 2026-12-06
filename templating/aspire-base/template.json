@@ -141,6 +141,10 @@
             "value": "./modules/database-sqlite"
           },
           {
+            "condition": "(dbProvider == 'none')",
+            "value": "./modules/database-none"
+          },
+          {
             "condition": "",
             "value": "./modules/database-postgres"
           }
@@ -259,10 +263,11 @@
       "target": "./",
       "modifiers": [
         {
-          "//": "azurerm_container_app declares a block whose name is exactly this template's sourceName, so substitution would rename it and the configuration would stop parsing. The file needs no substitution of its own - every name in it comes from a Terraform local - so copying it byte for byte costs nothing. stage.ps1 enforces that no other .tf file contains the token. tests/platform.tftest.hcl asserts on that block too (azurerm_container_app.api.<block>[0]) and needs no substitution either. OpenTelemetryLogForwarder.cs reads Serilog's LogEvent.Message<token> property, which the prose guard in stage.ps1 cannot tell from a project name, and it names no project.",
+          "//": "azurerm_container_app declares a block whose name is exactly this template's sourceName, so substitution would rename it and the configuration would stop parsing. The file needs no substitution of its own - every name in it comes from a Terraform local - so copying it byte for byte costs nothing. stage.ps1 enforces that no other .tf file contains the token. tests/platform.tftest.hcl and tests/flags.tftest.hcl assert on that block too (azurerm_container_app.api[0].<block>[0]) and need no substitution either. OpenTelemetryLogForwarder.cs reads Serilog's LogEvent.Message<token> property, which the prose guard in stage.ps1 cannot tell from a project name, and it names no project.",
           "copyOnly": [
             "IaC/containerapp.api.tf",
             "IaC/tests/platform.tftest.hcl",
+            "IaC/tests/flags.tftest.hcl",
             "src/template.servicedefaults/OpenTelemetryLogForwarder.cs"
           ]
         },
@@ -285,6 +290,13 @@
           "exclude": [
             "src/template.api.migrations.sqlite/**",
             "IaC/modules/database-sqlite/**"
+          ]
+        },
+        {
+          "condition": "(dbProvider != 'none')",
+          "exclude": [
+            "IaC/modules/database-none/**",
+            "IaC/tests/database-none.tftest.hcl"
           ]
         },
         {

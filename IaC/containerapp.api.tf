@@ -1,4 +1,7 @@
 resource "azurerm_container_app" "api" {
+  # None under appservice-free: appservice.tf hosts the API instead.
+  count = local.on_appservice ? 0 : 1
+
   name                         = local.api_app_name
   container_app_environment_id = local.container_app_environment_id
   resource_group_name          = azurerm_resource_group.main.name
@@ -11,7 +14,7 @@ resource "azurerm_container_app" "api" {
   }
 
   registry {
-    server   = azurerm_container_registry.main.login_server
+    server   = local.registry_login_server
     identity = azurerm_user_assigned_identity.app.id
   }
 
@@ -94,6 +97,16 @@ resource "azurerm_container_app" "api" {
 
         content {
           name  = "Cors__AllowedOrigins__${env.key}"
+          value = env.value
+        }
+      }
+
+      # Which identity DefaultAzureCredential signs in as, when the API reads Azure with it (identity.tf).
+      dynamic "env" {
+        for_each = local.api_identity_settings
+
+        content {
+          name  = env.key
           value = env.value
         }
       }
