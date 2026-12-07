@@ -70,8 +70,95 @@ public sealed class DeployWorkflowTests
         var step = Step("read outputs");
         step.ShouldNotContain("terraform output -raw");
         step.ShouldContain("terraform output -json");
-        step.ShouldContain("for k in acr_name resource_group_name key_vault_name database_provider appdb_connection_secret_name; do");
+        step.ShouldContain("for k in $required resource_group_name key_vault_name database_provider appdb_connection_secret_name; do");
     }
+
+    // appservice-free (spec B) has no registry, so acr_name is null there and required only on Container Apps.
+    [Fact]
+    public void ReadOutputs_RequiresTheRegistry_OnlyOnContainerApps()
+    {
+        var step = Step("read outputs");
+        step.ShouldContain("""if [ "$HOSTING" = "appservice-free" ]; then required=web_app_name; else required=acr_name; fi""");
+        step.ShouldContain("echo \"WEB_APP_NAME=$(out web_app_name)\"");
+    }
+
+    // The hosting is a tfvars setting (IaC/README.md, "Hosting on App Service F1"), read before anything branches on it.
+    [Fact]
+    public void TheDeployPath_ReadsTheHostingFromTheEnvironmentsTfvars()
+    {
+        var step = Step("decide the deploy path");
+        step.ShouldContain("""hosting=$(sed -nE 's/^[[:space:]]*hosting[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "envs/${TF_VARS}.tfvars" | tail -1)""");
+        step.ShouldContain("echo \"HOSTING=${hosting:-containerapps}\" >> \"$GITHUB_ENV\"");
+    }
+
+    // On App Service the UI ships inside the API's zip, so a front-end-only deploy is the full deploy.
+    [Fact]
+    public void AnAppServiceDeploy_AlwaysTakesTheFullPath()
+    {
+        var step = Step("decide the deploy path");
+        step.ShouldContain("""elif [ "${hosting:-containerapps}" = "appservice-free" ]; then""");
+        step.IndexOf("appservice-free\" ]; then", StringComparison.Ordinal)
+            .ShouldBeLessThan(step.IndexOf("front_end_only=true", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("build and push images")]
+    [InlineData("terraform apply (Blazor CORS origin)")]
+    [InlineData("publish the React front end")]
+    [InlineData("publish the Blazor WebAssembly front end")]
+    public void AnAppServiceDeploy_SkipsTheImagesAndTheStaticWebApps(string step)
+    {
+        Condition(step).ShouldContain("env.HOSTING != 'appservice-free'");
+    }
+
+    // dbProvider none has no server and no migrations project: the table is the IaC's.
+    [Theory]
+    [InlineData("open the database firewall for this runner")]
+    [InlineData("apply the schema")]
+    [InlineData("close the database firewall")]
+    public void ANoneStore_SkipsTheDatabaseSteps(string step)
+    {
+        Condition(step).ShouldContain("env.DB_PROVIDER != 'none'");
+    }
+
+    // The spike's shape (specs/appservice-free-hosting.md): code on the .NET 10 stack, the UI in the API's wwwroot
+    // (SpaHostingConfigurator serves it once index.html is there), a zip through az webapp deploy.
+    [Fact]
+    public void AnAppServiceDeploy_PublishesTheApiAsAZip_WithTheUiInItsWwwroot()
+    {
+        Condition("publish the API to App Service").ShouldBe("if: env.HOSTING == 'appservice-free'");
+        var step = Step("publish the API to App Service");
+        step.ShouldContain("dotnet publish \"$api_project\" -c Release -r linux-x64 --self-contained false -o \"$out\"");
+        step.ShouldContain("cp -r src/ui/react/dist/. \"$out/wwwroot/\"");
+        step.ShouldContain("cp -r \"$RUNNER_TEMP/blazor/wwwroot/.\" \"$out/wwwroot/\"");
+        step.ShouldContain("az webapp deploy --resource-group \"$RG_NAME\" --name \"$WEB_APP_NAME\" --src-path \"$RUNNER_TEMP/api.zip\" --type zip");
+    }
+
+    // F1's first request after a start took 35-45 s in the spike. The deploy waits it out, so the factory's smoke meets
+    // a warm app rather than timing out on a cold one.
+    [Fact]
+    public void AnAppServiceDeploy_WaitsForTheColdStart()
+    {
+        var step = Step("publish the API to App Service");
+        step.ShouldContain("for i in $(seq 1 24); do");
+        step.ShouldContain("curl -fsS --max-time 30 \"$api_url/alive\"");
+    }
+
+    // GitHub's OIDC token lives five minutes and the full apply takes longer; with dbProvider none nothing signs in
+    // between, so az webapp deploy would present an expired assertion (AADSTS700024, as the schema step once did).
+    [Fact]
+    public void AnAppServiceDeploy_SignsInAgain_BeforeTheZip()
+    {
+        var workflow = Workflow.ReplaceLineEndings("\n");
+        var publish = workflow.IndexOf("- name: publish the API to App Service", StringComparison.Ordinal);
+        var login = workflow.LastIndexOf("- if: env.HOSTING == 'appservice-free'\n        uses: azure/login@v2", publish, StringComparison.Ordinal);
+        login.ShouldBeGreaterThan(-1);
+        workflow[login..publish].ShouldNotContain("- name: ");
+    }
+
+    // A step's `if:` line.
+    private static string Condition(string name) =>
+        Step(name).Split('\n').Select(l => l.Trim()).First(l => l.StartsWith("if:", StringComparison.Ordinal));
 
     [Fact]
     public async Task TheOutputsWait_PassesItsOwnCases()

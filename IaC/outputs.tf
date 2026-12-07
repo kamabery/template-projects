@@ -20,6 +20,11 @@ output "api_url" {
   value = local.api_url
 }
 
+output "web_app_name" {
+  description = "The App Service web app deploy.yml zips the API onto. Null on Container Apps."
+  value       = one(azurerm_linux_web_app.api[*].name)
+}
+
 output "api_docs_url" {
   description = "Swagger UI. Not gated on Development, so it works here."
   value       = "${local.api_url}/api-docs"

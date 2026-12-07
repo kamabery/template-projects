@@ -44,6 +44,14 @@ override_resource {
 }
 
 override_resource {
+  target          = random_string.suffix
+  override_during = plan
+  values = {
+    result = "abcde"
+  }
+}
+
+override_resource {
   target          = azurerm_service_plan.api
   override_during = plan
   values = {
@@ -109,6 +117,11 @@ run "container_apps_is_the_default" {
   assert {
     condition     = length(azurerm_service_plan.api) == 0 && length(azurerm_linux_web_app.api) == 0
     error_message = "Container Apps hosting plans no App Service."
+  }
+
+  assert {
+    condition     = output.web_app_name == null
+    error_message = "There is no web app to deploy to."
   }
 }
 
@@ -224,6 +237,11 @@ run "the_api_url_is_the_web_app" {
   assert {
     condition     = output.api_docs_url == "https://app-shelf-j012-abcde.azurewebsites.net/api-docs"
     error_message = "Swagger is on the web app too."
+  }
+
+  assert {
+    condition     = output.web_app_name == "app-shelf-j012-abcde"
+    error_message = "deploy.yml zips the API onto the web app by this name."
   }
 }
 

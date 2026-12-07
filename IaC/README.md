@@ -164,7 +164,9 @@ registry or Static Web App. It is free, and meant for one small app with light t
 - **Set it with `location = "westus2"`** in `envs/<environment>.tfvars`. F1 quota is per region, and the factory's
   subscription has it in westus2 only (zero in centralus, eastus and eastus2).
 - **The API is deployed as code**, a zip of `dotnet publish -r linux-x64 --self-contained false`, on the .NET 10
-  stack. There is no image and no registry.
+  stack. There is no image and no registry. `deploy.yml` reads `hosting` from the environment's tfvars, builds the
+  UI into the zip's `wwwroot`, deploys it with `az webapp deploy` and waits up to two minutes for `/alive`. It
+  always takes the full path, since the UI ships inside the API.
 - **The API serves the UI.** The React `dist`, or Blazor WebAssembly's published `wwwroot`, goes into the API's
   `wwwroot` on the same origin, so there is no linked backend and no CORS. `react_url` and `blazor_web_url` are the
   web app's address.

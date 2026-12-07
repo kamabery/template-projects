@@ -193,3 +193,17 @@ Smaller findings:
 - **Not in B5:** `deploy.yml` (zip deploy, the UI into wwwroot, null `acr_name`, a 60 s first request) and the
   App Service startup command (Oryx detects the dll; unproven) are B6. The auth add-on's `Auth__*` settings are
   wired into the container app only. The web app has none yet, and flagboard (F14) needs them.
+
+**B6a (2026-12-07): the deploy path.**
+- **`deploy.yml`** reads `hosting` from `envs/<vars>.tfvars` (unset or commented out is `containerapps`). Under
+  `appservice-free` it always takes the full path, skips the images, the Blazor CORS second apply and both Static Web
+  App publishes, and requires `web_app_name` instead of `acr_name`. It signs in again after the full apply, because
+  the OIDC token lives five minutes. A new step publishes the API for linux-x64, builds React's `dist` or Blazor's
+  `wwwroot` into the zip's `wwwroot`, runs `az webapp deploy --type zip`, and polls `/alive` for up to 2 minutes.
+- **dbProvider none** skips the database firewall and the schema: the IaC makes the table.
+- **IaC:** a `web_app_name` output, null on Container Apps, and targeted in the first apply so `read outputs` has it.
+- **Tests:** tooling 146 (was 133, 13 new red first; `ReadOutputs` now asserts the `$required` loop), terraform 57,
+  actionlint clean. Row C's zip, assembled locally by the step's own commands, holds one `runtimeconfig.json`, so
+  Oryx has one dll to start. Run as Production, it served `/` and `/products` as the app, `/alive` `Healthy` and
+  `/api/flags`.
+- **Left for B6b:** the live F1 proof, which needs Kurt's yes.
