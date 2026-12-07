@@ -296,7 +296,7 @@
           "condition": "(dbProvider != 'none')",
           "exclude": [
             "IaC/modules/database-none/**",
-            "IaC/tests/database-none.tftest.hcl"
+            "IaC/database-none.tftest.hcl"
           ]
         },
         {

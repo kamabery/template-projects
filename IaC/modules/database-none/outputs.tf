@@ -39,7 +39,7 @@ output "server_name" {
 
 output "storage_account_name" {
   description = "Where the Widgets table lives."
-  value       = azurerm_storage_account.main.name
+  value       = module.storage.name
 }
 
 output "role_name" {

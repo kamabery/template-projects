@@ -170,7 +170,8 @@ registry or Static Web App. It is free, and meant for one small app with light t
 - **The API serves the UI.** The React `dist`, or Blazor WebAssembly's published `wwwroot`, goes into the API's
   `wwwroot` on the same origin, so there is no linked backend and no CORS. `react_url` and `blazor_web_url` are the
   web app's address.
-- **The data store:** `dbProvider` none (a Table in its own account, `modules/database-none`), postgres or sqlserver.
+- **The data store:** `dbProvider` none (a Table in its own keyless account, `modules/database-none`, on the Azure
+  Verified storage module because azurerm's own account cannot refresh a keyless one), postgres or sqlserver.
   `guards.tf` refuses sqlite, whose file share mounts into Container Apps, and the events slice, which needs them.
 - **Limits:** F1 has no always-on, 60 CPU-minutes a day and 1 GB. The first request after idle takes 35-45 s,
   about 31 s of it the platform's start, so a smoke or a telemetry check must allow 60 s. Custom domains are not

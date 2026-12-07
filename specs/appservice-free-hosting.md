@@ -1,6 +1,6 @@
 # App Service F1 hosting and a no-SQL scaffold
 
-**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) 3 (`--dbProvider none`) and 4 (the API serves the UI) done 2026-12-05; step 5 (the IaC) done 2026-12-06. Branch `feature/appservice-free`. Template spec B of 2 (A is
+**Status:** grilled 2026-12-03; step 1 spike done 2026-12-04 (answers below); steps 2 (`TableWidgetRepository`) 3 (`--dbProvider none`) and 4 (the API serves the UI) done 2026-12-05; step 5 (the IaC) done 2026-12-06; step 6 (deploy path, live F1 proof) done 2026-12-07. Branch `feature/appservice-free`. Template spec B of 2 (A is
 `feature-flags-openfeature.md`). Coordinated by ai-factory roadmap spec 28.
 **Owner of the decisions:** Kurt.
 
@@ -207,3 +207,28 @@ Smaller findings:
   Oryx has one dll to start. Run as Production, it served `/` and `/products` as the app, `/alive` `Healthy` and
   `/api/flags`.
 - **Left for B6b:** the live F1 proof, which needs Kurt's yes.
+
+**B6b (2026-12-07): the live F1 proof (a direct apply, Kurt's choice; the factory preview path is spec 28 step 4).**
+- **Row C** (none + Product + React) applied from local state as factory-admin, `hosting = "appservice-free"`,
+  westus2, `j901`. The app was deployed with the workflow step's own commands, smoked, and destroyed: 18 resources, the
+  group gone, no vault left soft-deleted.
+- **Proven:** the plan holds no Container Apps, registry or Static Web App. A second plan shows no changes. The
+  `ConnectionStrings__appdb` Key Vault reference shows `Resolved` through the **user-assigned** identity. App Service
+  started the dll with **no startup command**. `az webapp deploy` returned once the site ran, and `/alive` answered on
+  the first poll. `/`, `/products` (HTML), `/api/flags`, `/api/Products` (`[]`) and `/api-docs` all answered.
+  App Insights, queried by app id, held the requests, a `GET /msi/token`, and `TableClient.Query` spans
+  (`Microsoft.Tables`) against the products table.
+- **Found and fixed:**
+  - azurerm's `azurerm_storage_account` cannot manage a keyless account. Create failed on a key-based queue read
+    (403). With the storage data plane switched off, refresh failed on file-service properties (404, even over ARM).
+    `modules/database-none` now uses the Azure Verified storage module (azapi, 0.11.0): account, table, and Table Data
+    Contributor on the table. azapi went to `~> 2.12` (locked 2.14.0), and the lock gains `hashicorp/time`.
+  - The module's test moved to `IaC/database-none.tftest.hcl`. From `tests/`, terraform init's per-run module folder
+    is `test.tests\database-none.<run>`, and in a none scaffold on Windows init failed on every run.
+- **Tests:** workspace terraform 56 (a clean init), matrix A 43, B 43, C 46 (fresh pack and init), tooling 146.
+- **Follow-ups:**
+  - `functions.tf`'s keyless account is the same azurerm resource, so it probably fails the same way on a fresh
+    apply. Unverified here.
+  - With the UI in wwwroot, `GET /` returns 404 unless the request accepts `text/html` (B4's rewrite). Browsers and
+    the factory's Playwright smoke are fine; a non-browser probe of `/` is not.
+  - Auth (`Auth__*`) is still not wired into `appservice.tf` (flagboard, F14).
