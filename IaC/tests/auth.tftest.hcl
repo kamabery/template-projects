@@ -33,6 +33,10 @@ mock_provider "azuread" {
 mock_provider "msgraph" {}
 
 variables {
+  # The hosting these runs assume; a run that tests App Service F1 sets its own. Named here so a scaffold whose
+  # envs say appservice-free (factory scaffold-hosting) still passes `terraform test -var-file=envs/<env>.tfvars`.
+  hosting = "containerapps"
+
   project_name   = "shelf"
   environment    = "j012"
   include_events = true
@@ -86,6 +90,8 @@ run "qa_password_cannot_collide_on_the_platform" {
   command = plan
 
   variables {
+    # A preview joins the platform only in the platform's region.
+    location = "centralus"
     platform = {
       location                   = "centralus"
       environment_id             = "/subscriptions/s/resourceGroups/rg-factory-platform/providers/Microsoft.App/managedEnvironments/cae-factory-platform"

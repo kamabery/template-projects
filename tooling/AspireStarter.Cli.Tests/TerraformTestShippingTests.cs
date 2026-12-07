@@ -32,4 +32,20 @@ public sealed class TerraformTestShippingTests
         declared.ShouldNotBeEmpty();
         declared.Where(address => Regex.IsMatch(code, $@"\b{Regex.Escape(address)}\b")).ShouldBeEmpty();
     }
+
+    // A scaffold whose envs say hosting = "appservice-free" (factory scaffold-hosting) runs these with
+    // -var-file=envs/<env>.tfvars too; a file that does not name its hosting inherits F1, whose guards refuse the
+    // events slice the runs plan (specs/app-roles.md).
+    [Fact]
+    public void EveryTestFile_NamesTheHostingItAssumes()
+    {
+        var files = Directory.GetFiles(Path.GetDirectoryName(RepoPaths.IaC("tests/ephemeral.tftest.hcl"))!, "*.tftest.hcl");
+
+        files.ShouldNotBeEmpty();
+        files.Where(file =>
+        {
+            var top = Regex.Match(File.ReadAllText(file), @"^variables \{(.*?)^\}", RegexOptions.Multiline | RegexOptions.Singleline);
+            return !top.Success || !Regex.IsMatch(top.Groups[1].Value, @"^\s*hosting\s*=", RegexOptions.Multiline);
+        }).Select(Path.GetFileName).ShouldBeEmpty();
+    }
 }

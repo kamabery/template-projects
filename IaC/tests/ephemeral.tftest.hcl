@@ -34,6 +34,10 @@ mock_provider "azuread" {
 mock_provider "msgraph" {}
 
 variables {
+  # The hosting these runs assume; a run that tests App Service F1 sets its own. Named here so a scaffold whose
+  # envs say appservice-free (factory scaffold-hosting) still passes `terraform test -var-file=envs/<env>.tfvars`.
+  hosting = "containerapps"
+
   project_name = "shelf"
   environment  = "j012"
 

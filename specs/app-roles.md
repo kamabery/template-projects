@@ -51,3 +51,37 @@ The role support is generic: any scaffold declares its roles, and flagboard only
 - The scaffold matrix rows that take auth stay green.
 - Live (with the factory): flagboard's preview on F1 signs in, and the QA user with `qa_user = true` reaches a
   `FlagAdmin` endpoint while a user without it gets 403.
+
+## Progress
+
+**Step 1 (2026-12-07, 85a41f3): `[RequireRole]`.** A convention in `AuthConfigurator` adds an `AuthorizeFilter` per
+role when `Auth:Authority` is set; when it is not, nothing, and startup logs it. `RoleTests` sign real JWTs and hand
+JWT bearer a `StaticConfigurationManager` (a static `Configuration` alone is ignored: IDX10500), so the `roles` claim
+mapping is what is proven. API 175.
+
+**Step 2 (2026-12-07, 10627cc): IaC, wiring, Keycloak.** `auth_app_roles` (validated names), `app_role` blocks with
+`random_uuid` ids, `azuread_app_role_assignment.member` (`<role>/<object id>`) and `.qa` (opt-in);
+`local.auth_app_settings` merged into `appservice.tf` at `<<addon-api-settings>>`. The realm's `spa-client-roles`
+mapper, **checked live** on Keycloak 26.4 (a scratch realm copy with direct grants and a `FlagAdmin` client role on
+`qa`): the access token carried `roles: ["FlagAdmin"]`. terraform 61, tooling 147.
+
+**Step 3 (2026-12-07): the flagboard-shaped matrix row**, from a pack of this branch in an isolated hive
+(`DOTNET_CLI_HOME`, `NUGET_PACKAGES`, `aspire-addon` from `--tool-path`, built at 10627cc): `aspire-base -n flagboard
+--dbProvider none --resource Toggle`, `add ui-react`, `add auth`, then ai-factory's `factory scaffold-hosting
+appservice-free` (spec 28 step 5b) - the exact commands a factory bootstrap runs. Build, API 170, React 15 and build,
+AppHost compiles, `aspire-addon infra check` and `factory check flags` pass, `appservice.tf` has
+`local.auth_app_settings` below the marker, `terraform validate` and `fmt` clean, and its `terraform test
+-var-file=envs/ephemeral.tfvars` 56/56.
+
+Found by the row, and fixed here:
+- **An `appservice-free` scaffold could not run its own `terraform test`.** The test files plan the events slice and
+  took hosting from the var-file, so F1's guard refused every run; without the var-file `ephemeral.tftest.hcl` fails.
+  Every test file's top-level `variables` now names `hosting = "containerapps"` (runs that test F1 still set their
+  own), and the platform run in `auth.tftest.hcl` names the platform's region. Seen red in the workspace with
+  `-var hosting=appservice-free -var location=westus2` (9 files), now 61/61 both ways.
+  `TerraformTestShippingTests.EveryTestFile_NamesTheHostingItAssumes` keeps it (seen red on the old files). Tooling 148.
+
+Found by the row, **not** fixed here:
+- **`--resource Flag` does not build** (it predates this branch): the sample's `WidgetsController` becomes a second
+  `FlagsController` beside the feature-flag API's (`CS0100: The parameter name 'flags' is a duplicate`). The row used
+  `Toggle`. Flagboard must not pick `Flag`; whether the factory or the template refuses it is open.
