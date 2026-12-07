@@ -51,7 +51,11 @@ public static partial class AuthConfigurator
             options.RequireHttpsMetadata = authority.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         });
 
-        builder.Services.Configure<MvcOptions>(options => options.Conventions.Add(new WritesRequireSignIn()));
+        builder.Services.Configure<MvcOptions>(options =>
+        {
+            options.Conventions.Add(new WritesRequireSignIn());
+            options.Conventions.Add(new RolesRequired());
+        });
 
         return builder;
     }
@@ -63,6 +67,7 @@ public static partial class AuthConfigurator
         if (string.IsNullOrWhiteSpace(authority))
         {
             LogWritesOpen(app.Logger, AuthorityKey);
+            LogRolesNotEnforced(app.Logger, AuthorityKey);
         }
         else
         {
@@ -77,6 +82,24 @@ public static partial class AuthConfigurator
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Writes require a user signed in at {Authority}.")]
     private static partial void LogWritesRequireSignIn(ILogger logger, string authority);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Key} is not set, so [RequireRole] endpoints are open to everyone.")]
+    private static partial void LogRolesNotEnforced(ILogger logger, string key);
+
+    /// <summary>
+    /// <see cref="RequireRoleAttribute"/> as a filter, added only with sign-in on: with no scheme registered an
+    /// <c>[Authorize]</c> has nothing to challenge with. The role comes from the access token's <c>roles</c> claim,
+    /// which JWT bearer maps to the role claim <see cref="System.Security.Claims.ClaimsPrincipal.IsInRole"/> reads.
+    /// </summary>
+    private sealed class RolesRequired : IActionModelConvention
+    {
+        public void Apply(ActionModel action)
+        {
+            var roles = action.Attributes.OfType<RequireRoleAttribute>().Concat(action.Controller.Attributes.OfType<RequireRoleAttribute>());
+            foreach (var role in roles.Select(r => r.Role).Distinct(StringComparer.Ordinal))
+                action.Filters.Add(new AuthorizeFilter(new AuthorizationPolicyBuilder().RequireRole(role).Build()));
+        }
+    }
 
     private sealed class WritesRequireSignIn : IActionModelConvention
     {

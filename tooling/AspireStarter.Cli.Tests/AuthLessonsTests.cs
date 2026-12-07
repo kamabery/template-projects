@@ -84,6 +84,23 @@ public sealed class AuthLessonsTests
         Entra.ShouldContain("IaC/envs/");
     }
 
+    // [RequireRole] reads the access token's top-level roles claim, which Entra sends for app roles; Keycloak puts
+    // client roles under resource_access unless a mapper copies them up (specs/app-roles.md).
+    [Fact]
+    public void TheLocalRealm_SendsTheSpaClientsRolesAsTheRolesClaim()
+    {
+        using var realm = System.Text.Json.JsonDocument.Parse(File.ReadAllText(RepoPaths.File(".aspire/keycloak/app-realm.json")));
+        var spa = realm.RootElement.GetProperty("clients").EnumerateArray().Single(c => c.GetProperty("clientId").GetString() == "spa");
+        var mapper = spa.GetProperty("protocolMappers").EnumerateArray()
+            .Single(m => m.GetProperty("protocolMapper").GetString() == "oidc-usermodel-client-role-mapper");
+        var config = mapper.GetProperty("config");
+
+        config.GetProperty("usermodel.clientRoleMapping.clientId").GetString().ShouldBe("spa");
+        config.GetProperty("claim.name").GetString().ShouldBe("roles");
+        config.GetProperty("multivalued").GetString().ShouldBe("true");
+        config.GetProperty("access.token.claim").GetString().ShouldBe("true");
+    }
+
     [Fact]
     public void TheDeploySkill_SaysWhatToDoAboutAnOrphanFromACutOffApply()
     {
