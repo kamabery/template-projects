@@ -85,7 +85,7 @@ run "no_flag_store_by_default" {
     error_message = "With no flags_table there is nothing to read, so no role assignment."
   }
   assert {
-    condition     = length([for e in azurerm_container_app.api.template[0].container[0].env : e if startswith(e.name, "Flags__")]) == 0
+    condition     = length([for e in azurerm_container_app.api[0].template[0].container[0].env : e if startswith(e.name, "Flags__")]) == 0
     error_message = "With no flags_table the API gets no Flags__ settings and serves flags.json's defaults."
   }
 }
@@ -113,7 +113,7 @@ run "a_preview_reads_the_preview_rows_of_the_flag_table" {
     error_message = "Scoped to the one table, not the storage account."
   }
   assert {
-    condition = { for e in azurerm_container_app.api.template[0].container[0].env : e.name => e.value if startswith(e.name, "Flags__") } == {
+    condition = { for e in azurerm_container_app.api[0].template[0].container[0].env : e.name => e.value if startswith(e.name, "Flags__") } == {
       Flags__TableEndpoint = "https://stshelfflags.table.core.windows.net/"
       Flags__TableName     = "flags"
       Flags__Environment   = "preview"
@@ -121,7 +121,7 @@ run "a_preview_reads_the_preview_rows_of_the_flag_table" {
     error_message = "The API needs the table's endpoint and name, and reads the preview rows in a j<NNN> preview."
   }
   assert {
-    condition     = contains([for e in azurerm_container_app.api.template[0].container[0].env : e.name], "AZURE_CLIENT_ID")
+    condition     = contains([for e in azurerm_container_app.api[0].template[0].container[0].env : e.name], "AZURE_CLIENT_ID")
     error_message = "DefaultAzureCredential needs AZURE_CLIENT_ID to use the user-assigned identity."
   }
 }
@@ -138,7 +138,7 @@ run "dev_reads_the_dev_rows" {
   }
 
   assert {
-    condition     = one([for e in azurerm_container_app.api.template[0].container[0].env : e.value if e.name == "Flags__Environment"]) == "dev"
+    condition     = one([for e in azurerm_container_app.api[0].template[0].container[0].env : e.value if e.name == "Flags__Environment"]) == "dev"
     error_message = "dev, staging and prod read their own rows."
   }
 }

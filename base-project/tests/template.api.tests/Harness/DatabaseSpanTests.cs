@@ -36,7 +36,19 @@ public sealed class DatabaseSpanTests
         Reaches(DatabaseProvider.SqlServer, "OpenTelemetry.Instrumentation.SqlClient").ShouldBeTrue();
 //#endif
 
-    private static bool Reaches(string provider, string sourceName)
+//#if (dbProvider == "none")
+    // The table store: Azure Core's HTTP span for each call, tagged az.namespace=Microsoft.Tables, which is how the
+    // Azure Monitor distro reports it too. The table client's own operation span comes with it.
+    [Fact]
+    public void Tables_CallSpans_ReachTheTracer() =>
+        Reaches(DatabaseProvider.None, "Azure.Core.Http", "UseDevelopmentStorage=true").ShouldBeTrue();
+
+    [Fact]
+    public void Tables_OperationSpans_ReachTheTracer() =>
+        Reaches(DatabaseProvider.None, "Azure.Data.Tables.TableClient", "UseDevelopmentStorage=true").ShouldBeTrue();
+//#endif
+
+    private static bool Reaches(string provider, string sourceName, string connection = "Server=localhost;Database=appdb")
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -45,7 +57,7 @@ public sealed class DatabaseSpanTests
             ["APPLICATIONINSIGHTS_CONNECTION_STRING"] = null,
             ["OTEL_EXPORTER_OTLP_ENDPOINT"] = null,
             [DatabaseProvider.ConfigurationKey] = provider,
-            [$"ConnectionStrings:{DatabaseProvider.ConnectionName}"] = "Server=localhost;Database=appdb",
+            [$"ConnectionStrings:{DatabaseProvider.ConnectionName}"] = connection,
         });
 
         builder.AddServiceDefaults();

@@ -37,7 +37,10 @@ public sealed class FlagTelemetryTests(AppHostFixture app)
             {
                 await app.Cli.RunAsync(TimeSpan.FromMinutes(1), "export", "api", "-o", zip);
                 using (var archive = ZipFile.OpenRead(zip))
-                using (var stream = archive.GetEntry("traces/api.json")!.Open())
+                // No traces exported yet is "not yet", like no matching event: a store whose startup makes no spans
+                // (dbProvider none) can be read before the first batch lands.
+                if (archive.GetEntry("traces/api.json") is { } entry)
+                using (var stream = entry.Open())
                 {
                     var found = Events(JsonDocument.Parse(stream).RootElement)
                         .Select(Attributes)

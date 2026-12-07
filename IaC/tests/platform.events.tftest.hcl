@@ -63,7 +63,7 @@ run "the_events_app_cannot_collide_on_the_platform" {
   command = plan
 
   assert {
-    condition     = azurerm_container_app.events.name == "ca-shelf-j012-events"
+    condition     = azurerm_container_app.events[0].name == "ca-shelf-j012-events"
     error_message = "Container app names are unique within an environment, so a preview's carry its id."
   }
 }
@@ -82,7 +82,7 @@ run "the_events_services_get_the_application_insights_connection_string" {
   }
 
   assert {
-    condition     = contains([for env in azurerm_container_app.events.template[0].container[0].env : env.name], "APPLICATIONINSIGHTS_CONNECTION_STRING")
+    condition     = contains([for env in azurerm_container_app.events[0].template[0].container[0].env : env.name], "APPLICATIONINSIGHTS_CONNECTION_STRING")
     error_message = "The events service exports to Application Insights only when APPLICATIONINSIGHTS_CONNECTION_STRING is set."
   }
   assert {
@@ -99,7 +99,7 @@ run "the_events_app_probes_alive" {
   }
 
   assert {
-    condition     = azurerm_container_app.events.template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.events.template[0].container[0].readiness_probe[0].path == "/alive"
+    condition     = azurerm_container_app.events[0].template[0].container[0].liveness_probe[0].path == "/alive" && azurerm_container_app.events[0].template[0].container[0].readiness_probe[0].path == "/alive"
     error_message = "The events app's probes must hit /alive: /health includes the database, and /openapi/v1.json is traced."
   }
 }

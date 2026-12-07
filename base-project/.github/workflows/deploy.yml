@@ -12,6 +12,10 @@
 # person (or the factory, for a preview) decides when. Production is not deployed from here at all,
 # and variables.tf refuses it as well.
 #
+# Under hosting = "appservice-free" (envs/<environment>.tfvars; IaC/README.md, "Hosting on App Service F1") there are
+# no images and no Static Web Apps: the API is published as a zip with the built UI in its wwwroot, onto one F1 web
+# app, and every deploy takes the full path.
+#
 # Optional `since` is the commit the environment was last applied at (the factory passes it when it
 # redeploys over a live preview). When every file changed since then is under src/ui/ and the
 # environment's Terraform outputs already exist, this is a front-end-only deploy: it skips both
@@ -119,12 +123,16 @@ jobs:
         env:
           SINCE: ${{ inputs.since }}
         run: |
+          hosting=$(sed -nE 's/^[[:space:]]*hosting[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "envs/${TF_VARS}.tfvars" | tail -1)
+          echo "HOSTING=${hosting:-containerapps}" >> "$GITHUB_ENV"
           key=react_api_key
           [ -f ../src/ui/react/package.json ] || key=blazor_web_api_key
           answer=$(bash ../.github/scripts/front-end-only.sh "$SINCE" || true)
           front_end_only=false
           if [ -z "$SINCE" ]; then
             reason="no since input"
+          elif [ "${hosting:-containerapps}" = "appservice-free" ]; then
+            reason="appservice-free: the UI ships inside the API's zip"
           elif [ "$answer" != "true" ]; then
             reason="since '$SINCE' is not a commit here, or files changed outside src/ui/"
           elif [ -z "$(terraform output -raw "$key" 2>/dev/null || true)" ]; then
@@ -159,6 +167,7 @@ jobs:
             -var-file="envs/${TF_VARS}.tfvars" \
             -var="environment=${TF_ENV}" \
             -target=azurerm_container_registry.main \
+            -target=azurerm_linux_web_app.api \
             -target=module.database \
             -target=azurerm_role_assignment.kv_secrets_deployer
           bash ../.github/scripts/wait-for-outputs.sh
@@ -172,11 +181,13 @@ jobs:
           set -euo pipefail
           terraform output -json > "$RUNNER_TEMP/outputs.json"
           out() { jq -r --arg k "$1" '.[$k].value // empty' "$RUNNER_TEMP/outputs.json"; }
-          for k in acr_name resource_group_name key_vault_name database_provider appdb_connection_secret_name; do
+          if [ "$HOSTING" = "appservice-free" ]; then required=web_app_name; else required=acr_name; fi
+          for k in $required resource_group_name key_vault_name database_provider appdb_connection_secret_name; do
             [ -n "$(out "$k")" ] || { echo "::error::terraform output $k is empty"; exit 1; }
           done
           {
             echo "ACR_NAME=$(out acr_name)"
+            echo "WEB_APP_NAME=$(out web_app_name)"
             echo "RG_NAME=$(out resource_group_name)"
             echo "KV_NAME=$(out key_vault_name)"
             echo "DB_PROVIDER=$(out database_provider)"
@@ -190,7 +201,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: build and push images
-        if: env.FRONT_END_ONLY != 'true'
+        if: env.FRONT_END_ONLY != 'true' && env.HOSTING != 'appservice-free'
         run: |
           set -euo pipefail
           api_project=$(ls -d src/*.api | head -1)
@@ -214,7 +225,7 @@ jobs:
       # every future workflow run a standing hole. A front-end-only deploy never opens it, so
       # RUNNER_IP stays empty and the close at the end skips itself.
       - name: open the database firewall for this runner
-        if: env.FRONT_END_ONLY != 'true' && env.DB_PROVIDER != 'sqlite'
+        if: env.FRONT_END_ONLY != 'true' && env.DB_PROVIDER != 'sqlite' && env.DB_PROVIDER != 'none'
         run: |
           set -euo pipefail
           runner_ip=$(curl -fsS https://api.ipify.org)
@@ -286,8 +297,9 @@ jobs:
       # Migrations are Development-only inside the application, deliberately: a deployment must not
       # apply an unreviewed schema change, and concurrent replicas would race. This is the step that
       # replaces InitializeDatabaseAsync.
+      # dbProvider none has no schema: its table is made by the IaC (modules/database-none).
       - name: apply the schema
-        if: env.FRONT_END_ONLY != 'true' && env.DB_PROVIDER != 'sqlite'
+        if: env.FRONT_END_ONLY != 'true' && env.DB_PROVIDER != 'sqlite' && env.DB_PROVIDER != 'none'
         run: |
           set -euo pipefail
           dotnet tool install --global dotnet-ef --version "10.*" \
@@ -352,7 +364,7 @@ jobs:
       # what puts the origin into the API's Cors:AllowedOrigins. Without it the page loads and every
       # request fails in the browser while the API logs healthy 200s.
       - name: terraform apply (Blazor CORS origin)
-        if: env.FRONT_END_ONLY != 'true'
+        if: env.FRONT_END_ONLY != 'true' && env.HOSTING != 'appservice-free'
         working-directory: IaC
         run: |
           set -euo pipefail
@@ -389,7 +401,7 @@ jobs:
           node-version: '22'
 
       - name: publish the React front end
-        if: hashFiles('src/ui/react/package.json') != ''
+        if: hashFiles('src/ui/react/package.json') != '' && env.HOSTING != 'appservice-free'
         working-directory: IaC
         run: |
           set -euo pipefail
@@ -404,7 +416,7 @@ jobs:
       # inject, and it ships pointing at http://localhost:5058. Rewriting it here is the only thing
       # that makes the deployed WebAssembly host talk to the deployed API.
       - name: publish the Blazor WebAssembly front end
-        if: hashFiles('src/ui/blazor/*.Blazor.Maui.Web/*.csproj') != ''
+        if: hashFiles('src/ui/blazor/*.Blazor.Maui.Web/*.csproj') != '' && env.HOSTING != 'appservice-free'
         working-directory: IaC
         run: |
           set -euo pipefail
@@ -422,8 +434,55 @@ jobs:
             --deployment-token "$(terraform output -raw blazor_web_api_key)" \
             --env production
 
+      # appservice-free: code, not an image. The UI is built into the API's wwwroot, where SpaHostingConfigurator serves
+      # it on the same origin, so there is no Static Web App, no CORS and no ApiBaseAddress but the app's own address.
+      # Then the cold start is waited out (35-45 s on F1), so the factory's smoke meets a warm app.
+      # Sign in again: the full apply outlives GitHub's five-minute OIDC token, and with dbProvider none nothing has
+      # asked az for a token since (AADSTS700024, as the schema step once hit).
+      - if: env.HOSTING == 'appservice-free'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: publish the API to App Service
+        if: env.HOSTING == 'appservice-free'
+        run: |
+          set -euo pipefail
+          api_project=$(ls -d src/*.api | head -1)
+          api_url=$(terraform -chdir=IaC output -raw api_url)
+          out="$RUNNER_TEMP/api"
+          dotnet publish "$api_project" -c Release -r linux-x64 --self-contained false -o "$out"
+          mkdir -p "$out/wwwroot"
+
+          if [ -f src/ui/react/package.json ]; then
+            npm --prefix src/ui/react ci
+            npm --prefix src/ui/react run build
+            cp -r src/ui/react/dist/. "$out/wwwroot/"
+          fi
+
+          host_project=$(ls -d src/ui/blazor/*.Blazor.Maui.Web 2>/dev/null | head -1 || true)
+          if [ -n "$host_project" ]; then
+            tmp=$(mktemp)
+            jq --arg url "$api_url" '.ApiBaseAddress = $url' "${host_project}/wwwroot/appsettings.json" > "$tmp"
+            mv "$tmp" "${host_project}/wwwroot/appsettings.json"
+            dotnet publish "$host_project" -c Release -o "$RUNNER_TEMP/blazor"
+            cp -r "$RUNNER_TEMP/blazor/wwwroot/." "$out/wwwroot/"
+          fi
+
+          (cd "$out" && zip -qr "$RUNNER_TEMP/api.zip" .)
+          az webapp deploy --resource-group "$RG_NAME" --name "$WEB_APP_NAME" --src-path "$RUNNER_TEMP/api.zip" --type zip
+
+          for i in $(seq 1 24); do
+            curl -fsS --max-time 30 "$api_url/alive" > /dev/null && { echo "warm after $i tries"; exit 0; }
+            echo "waiting for the first start ($i/24)"; sleep 5
+          done
+          echo "::error::$api_url/alive did not answer after the deploy"
+          exit 1
+
       - name: close the database firewall
-        if: always() && env.DB_PROVIDER != 'sqlite' && env.RUNNER_IP != ''
+        if: always() && env.DB_PROVIDER != 'sqlite' && env.DB_PROVIDER != 'none' && env.RUNNER_IP != ''
         run: |
           case "$DB_PROVIDER" in
             postgres)

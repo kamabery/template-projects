@@ -27,6 +27,12 @@ public static class DatabaseProvider
     /// </summary>
     public const string Sqlite = "sqlite";
 
+    /// <summary>
+    /// No SQL database: the Widgets live in an Azure Table on the <see cref="ConnectionName"/> connection (Azurite
+    /// locally, the account's table endpoint deployed). For the App Service F1 hosting, which has no free SQL.
+    /// </summary>
+    public const string None = "none";
+
     public const string Default = Postgres;
 
     // EF discovers migrations by scanning a single assembly, and two providers' migrations cannot
@@ -46,6 +52,9 @@ public static class DatabaseProvider
 
     public static bool IsSqlServer(string? provider) =>
         string.Equals(provider, SqlServer, StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsNone(string? provider) =>
+        string.Equals(provider, None, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsSqlite(string? provider) =>
         string.Equals(provider, Sqlite, StringComparison.OrdinalIgnoreCase);

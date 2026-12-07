@@ -13,3 +13,21 @@ resource "terraform_data" "no_production" {
     }
   }
 }
+
+# appservice-free hosts the API alone (appservice.tf). The events service and its consumer need Container Apps, and the
+# sqlite module mounts its file into a Container Apps environment that is not there.
+resource "terraform_data" "appservice_scope" {
+  count = local.on_appservice ? 1 : 0
+
+  lifecycle {
+    precondition {
+      condition     = !var.include_events
+      error_message = "hosting = \"appservice-free\" hosts the API alone; the events slice needs Container Apps."
+    }
+
+    precondition {
+      condition     = module.database.provider_name != "sqlite"
+      error_message = "hosting = \"appservice-free\" takes dbProvider none, postgres or sqlserver; sqlite's file share mounts into Container Apps."
+    }
+  }
+}

@@ -5,5 +5,5 @@
 resource "azuread_application_redirect_uris" "react" {
   application_id = azuread_application.spa.id
   type           = "SPA"
-  redirect_uris  = ["https://${azurerm_static_web_app.react.default_host_name}/"]
+  redirect_uris  = ["${local.react_url}/"]
 }

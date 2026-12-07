@@ -19,7 +19,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <!-- The API integration suite swaps the configured provider for in-memory SQLite so that
          `dotnet test` still needs no Docker - see Infrastructure/ApiFactory. -->
+    <!--#if (dbProvider != "none") -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!--#endif -->
     <PackageReference Include="Shouldly" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="xunit" />

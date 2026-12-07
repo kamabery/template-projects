@@ -12,8 +12,9 @@ by a test.
 
 ## Rules
 
-- **Compute is Container Apps or Function Apps.** No virtual machines, scale sets or AKS; `infra
-  check` refuses them.
+- **Compute is Container Apps or Function Apps**, or, under `hosting = "appservice-free"`, the API alone on an
+  App Service F1 web app (`appservice.tf`; README.md, "Hosting on App Service F1"). No virtual machines, scale
+  sets or AKS; `infra check` refuses them.
 - **Prefer registry-verified modules** (Azure Verified Modules, `Azure/avm-res-*`) for a new twin,
   over hand-written resources and over modules of our own.
 - **No production.** `guards.tf` refuses `prod`; environments are dev, staging and `j<NNN>`
@@ -33,6 +34,7 @@ by a test.
 | `AddAzureFunctionsProject` | Functions host | Function App on Flex Consumption | `functions.tf` |
 | `AddAzureServiceBus`, `AddRabbitMQ` | emulator / broker container | Azure Service Bus | `servicebus.tf` |
 | `AddKeycloak` | Keycloak container, realm import | Entra External ID (app registration, user flow, seeded QA user) | `auth.entra-external.tf` |
+| `AddAzureStorage`, named `"datastorage"` (dbProvider `none`) | Azurite, the sample's table | an Azure Table the API reads and writes as its identity | `modules/database-none` |
 | `AddAzureStorage`, named `"flagstorage"` (any other is a gap) | Azurite, a `flags` table | the shared Azure Table of feature flags (`var.flags_table`), read-only to the API; unset, the API serves `flags.json`'s defaults | `flags.tf` |
 | `AddRedis` | Redis container | Azure Managed Redis | `cache.redis.tf` (no add-on yet) |
 | `AddPostgres` | Postgres container | Azure Database for PostgreSQL flexible server | `modules/database-postgres` |

@@ -61,6 +61,11 @@
           "choice": "sqlite",
           "displayName": "SQLite",
           "description": "A local file. No container and no Docker, so `aspire run` comes up anywhere - at the cost of the EF health check the container integrations register."
+        },
+        {
+          "choice": "none",
+          "displayName": "None (Azure Table)",
+          "description": "No SQL database: the sample's rows live in an Azure Table (Azurite locally) and no EF Core is scaffolded. For App Service F1 hosting, which has no free SQL."
         }
       ]
     },
@@ -79,6 +84,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "\"Provider\": \"sqlite\""
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "\"Provider\": \"none\""
           },
           {
             "condition": "",
@@ -102,6 +111,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "Default = Sqlite;"
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "Default = None;"
           },
           {
             "condition": "",
@@ -128,6 +141,10 @@
             "value": "./modules/database-sqlite"
           },
           {
+            "condition": "(dbProvider == 'none')",
+            "value": "./modules/database-none"
+          },
+          {
             "condition": "",
             "value": "./modules/database-postgres"
           }
@@ -149,6 +166,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "[\"Database:Provider\"] ?? \"sqlite\""
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "[\"Database:Provider\"] ?? \"none\""
           },
           {
             "condition": "",
@@ -173,6 +194,10 @@
           {
             "condition": "(dbProvider == 'sqlite')",
             "value": "\"dbProvider\": \"sqlite\""
+          },
+          {
+            "condition": "(dbProvider == 'none')",
+            "value": "\"dbProvider\": \"none\""
           },
           {
             "condition": "",
@@ -238,10 +263,11 @@
       "target": "./",
       "modifiers": [
         {
-          "//": "azurerm_container_app declares a block whose name is exactly this template's sourceName, so substitution would rename it and the configuration would stop parsing. The file needs no substitution of its own - every name in it comes from a Terraform local - so copying it byte for byte costs nothing. stage.ps1 enforces that no other .tf file contains the token. tests/platform.tftest.hcl asserts on that block too (azurerm_container_app.api.<block>[0]) and needs no substitution either. OpenTelemetryLogForwarder.cs reads Serilog's LogEvent.Message<token> property, which the prose guard in stage.ps1 cannot tell from a project name, and it names no project.",
+          "//": "azurerm_container_app declares a block whose name is exactly this template's sourceName, so substitution would rename it and the configuration would stop parsing. The file needs no substitution of its own - every name in it comes from a Terraform local - so copying it byte for byte costs nothing. stage.ps1 enforces that no other .tf file contains the token. tests/platform.tftest.hcl and tests/flags.tftest.hcl assert on that block too (azurerm_container_app.api[0].<block>[0]) and need no substitution either. OpenTelemetryLogForwarder.cs reads Serilog's LogEvent.Message<token> property, which the prose guard in stage.ps1 cannot tell from a project name, and it names no project.",
           "copyOnly": [
             "IaC/containerapp.api.tf",
             "IaC/tests/platform.tftest.hcl",
+            "IaC/tests/flags.tftest.hcl",
             "src/template.servicedefaults/OpenTelemetryLogForwarder.cs"
           ]
         },
@@ -264,6 +290,30 @@
           "exclude": [
             "src/template.api.migrations.sqlite/**",
             "IaC/modules/database-sqlite/**"
+          ]
+        },
+        {
+          "condition": "(dbProvider != 'none')",
+          "exclude": [
+            "IaC/modules/database-none/**",
+            "IaC/database-none.tftest.hcl"
+          ]
+        },
+        {
+          "//": "dbProvider none (spec B): no EF Core, so the DbContext, its repository, its design-time factory and the EF seeder's tests go; the table store's files ship only with it.",
+          "condition": "(dbProvider == 'none')",
+          "exclude": [
+            "src/template.data/AppDbContext.cs",
+            "src/template.data/Repositories/EfRepository.cs",
+            "src/template.api/Data/**",
+            "tests/template.api.tests/Harness/WidgetSeederTests.cs"
+          ]
+        },
+        {
+          "condition": "(dbProvider != 'none')",
+          "exclude": [
+            "src/template.data/Repositories/TableWidgetRepository.cs",
+            "tests/template.api.tests/Tables/**"
           ]
         }
       ]

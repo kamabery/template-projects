@@ -24,7 +24,11 @@
 #     http://localhost:5058. It is a static file fetched by the browser, so nothing here can inject
 #     it - the deploy workflow rewrites it to the api_url output before uploading.
 
+# Under appservice-free there is none: the API serves the published wwwroot from its own, same origin, so neither
+# thing above applies (appservice.tf).
 resource "azurerm_static_web_app" "blazor_web" {
+  count = local.on_appservice ? 0 : 1
+
   name                = "stapp-${local.base_name}-blazor-${var.environment}"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
@@ -35,13 +39,22 @@ resource "azurerm_static_web_app" "blazor_web" {
   tags = local.tags
 }
 
+moved {
+  from = azurerm_static_web_app.blazor_web
+  to   = azurerm_static_web_app.blazor_web[0]
+}
+
+locals {
+  blazor_web_url = local.on_appservice ? local.api_url : "https://${azurerm_static_web_app.blazor_web[0].default_host_name}"
+}
+
 output "blazor_web_url" {
-  description = "Put this into cors_allowed_origins in envs/<environment>.tfvars and apply again."
-  value       = "https://${azurerm_static_web_app.blazor_web.default_host_name}"
+  description = "Put this into cors_allowed_origins in envs/<environment>.tfvars and apply again (not under appservice-free, which is same origin)."
+  value       = local.blazor_web_url
 }
 
 output "blazor_web_api_key" {
-  description = "Deployment token for `swa deploy`."
-  value       = azurerm_static_web_app.blazor_web.api_key
+  description = "Deployment token for `swa deploy`. Null under appservice-free."
+  value       = one(azurerm_static_web_app.blazor_web[*].api_key)
   sensitive   = true
 }

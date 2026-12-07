@@ -137,6 +137,17 @@ public sealed class InfraCommandTests : IDisposable
         _output.GetStringBuilder().Clear();
         Check().ShouldBe(0, _output.ToString());
     }
+    [Fact]
+    public void TheWidgetsTableAccount_IsTheDataStore_DatabaseTf()
+    {
+        // dbProvider none (App Service F1): the data store is an Azure Table, declared in database.tf.
+        ReadyScaffold("""
+            var appdb = builder.AddAzureStorage("datastorage").RunAsEmulator().AddTables("appdb");
+            """);
+
+        Check().ShouldBe(0, _output.ToString());
+    }
+
 
     // Feature flags (docs/FLAGS.md): the Azurite flag store's twin is the shared Azure Table flags.tf lets the API read,
     // and `flags register` is not hosted - in Azure the deploy runs it.

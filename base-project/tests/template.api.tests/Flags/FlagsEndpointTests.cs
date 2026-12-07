@@ -26,12 +26,10 @@ public sealed class FlagsEndpointTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _ = _factory.CreateClient();
-        await _factory.WithDbContextAsync(async db =>
+        await _factory.WithWidgetsAsync(async widgets =>
         {
-            db.Set<Widget>().AddRange(
-                new Widget { Name = "flag-low", Quantity = 1, UpdatedOn = DateOnly.FromDateTime(DateTime.UtcNow) },
-                new Widget { Name = "flag-high", Quantity = 20, UpdatedOn = DateOnly.FromDateTime(DateTime.UtcNow) });
-            await db.SaveChangesAsync();
+            await widgets.AddAsync(new Widget { Name = "flag-low", Quantity = 1, UpdatedOn = DateOnly.FromDateTime(DateTime.UtcNow) });
+            await widgets.AddAsync(new Widget { Name = "flag-high", Quantity = 20, UpdatedOn = DateOnly.FromDateTime(DateTime.UtcNow) });
         });
     }
 

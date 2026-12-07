@@ -71,7 +71,8 @@
           "condition": "(!web)",
           "exclude": [
             "src/ui/blazor/Template.Blazor.Maui.Web/**",
-            "IaC/frontend.blazor-web.tf"
+            "IaC/frontend.blazor-web.tf",
+            "IaC/tests/appservice.blazor-web.tftest.hcl"
           ]
         },
         {

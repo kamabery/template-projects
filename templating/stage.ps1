@@ -479,7 +479,9 @@ $n += Copy-Tree -From (Join-Path $RepoRoot 'IaC') -To (Join-Path $base 'IaC') -E
     'auth.redirects.react.tf',
     'auth.redirects.blazor-web.tf',
     'tests/auth.tftest.hcl',
-    'tests/platform.events.tftest.hcl'
+    'tests/platform.events.tftest.hcl',
+    'tests/appservice.react.tftest.hcl',
+    'tests/appservice.blazor-web.tftest.hcl'
 )
 Assert-TerraformSubstitutionSafe -Root $base -CopyOnly @('IaC/containerapp.api.tf')
 Assert-ResourceTokenSafe -Root $base -CopyOnly @('IaC/containerapp.api.tf')
@@ -510,7 +512,7 @@ Write-Host "aspire-base       $n files"
 # --- aspire-ui-react ------------------------------------------------------------------------------
 $react = Join-Path $OutputRoot 'aspire-ui-react'
 $n = Copy-Tree -From (Join-Path $baseProject 'src/ui/react') -To (Join-Path $react 'src/ui/react')
-Copy-IacFiles -Root $react -Files @('frontend.react.tf')
+Copy-IacFiles -Root $react -Files @('frontend.react.tf', 'tests/appservice.react.tftest.hcl')
 Assert-TerraformSubstitutionSafe -Root $react
 Assert-ResourceTokenSafe -Root $react -CopyOnly @('src/ui/react/package-lock.json')
 Add-TemplateConfig -Name 'aspire-ui-react' -Root $react
@@ -526,7 +528,7 @@ $n += Copy-Tree -From (Join-Path $baseProject 'tests/Template.Blazor.Maui.Tests'
                 -To (Join-Path $blazor 'tests/Template.Blazor.Maui.Tests')
 # Only the WebAssembly host is a deployable web front end; template.json drops this file when
 # --web false. The MAUI host provisions nothing at all - it is a client, not a workload.
-Copy-IacFiles -Root $blazor -Files @('frontend.blazor-web.tf')
+Copy-IacFiles -Root $blazor -Files @('frontend.blazor-web.tf', 'tests/appservice.blazor-web.tftest.hcl')
 $blazorCopyOnly = @('src/ui/blazor/Template.Blazor.Maui.Pages/wwwroot/app.css')
 Assert-TerraformSubstitutionSafe -Root $blazor
 Assert-ResourceTokenSafe -Root $blazor -CopyOnly $blazorCopyOnly

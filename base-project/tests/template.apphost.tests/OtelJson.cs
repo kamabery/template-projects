@@ -12,8 +12,14 @@ internal static class OtelJson
 
     public static string Name(JsonElement span) => span.GetProperty("name").GetString()!;
 
+    /// <summary>A call to the data store: a Client span with the database conventions, or for dbProvider none (an Azure
+    /// Table) the Azure SDK's tag, as the Azure Monitor distro reads it.</summary>
     public static bool IsDatabase(JsonElement span) =>
-        Kind(span) == "Client" && (Attribute(span, "db.system") is not null || Attribute(span, "db.system.name") is not null);
+        Kind(span) == "Client" && (Attribute(span, "db.system") is not null || Attribute(span, "db.system.name") is not null
+//#if (dbProvider == "none")
+            || Attribute(span, "az.namespace") == "Microsoft.Tables"
+//#endif
+            );
 
     public static string? Attribute(JsonElement item, string key) =>
         item.TryGetProperty("attributes", out var attributes) && attributes.TryGetProperty(key, out var value)

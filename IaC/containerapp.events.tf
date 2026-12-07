@@ -16,6 +16,9 @@ variable "events_max_replicas" {
 }
 
 resource "azurerm_container_app" "events" {
+  # The events slice needs Container Apps; guards.tf refuses it under appservice-free.
+  count = local.on_appservice ? 0 : 1
+
   name                         = local.events_app_name
   container_app_environment_id = local.container_app_environment_id
   resource_group_name          = azurerm_resource_group.main.name
@@ -28,7 +31,7 @@ resource "azurerm_container_app" "events" {
   }
 
   registry {
-    server   = azurerm_container_registry.main.login_server
+    server   = local.registry_login_server
     identity = azurerm_user_assigned_identity.app.id
   }
 
@@ -140,6 +143,11 @@ resource "azurerm_container_app" "events" {
       error_message = "Set include_events = true in envs/<environment>.tfvars. The event store database is created by the database module, and without that flag there is no eventstore connection secret for this app to reference."
     }
   }
+}
+
+moved {
+  from = azurerm_container_app.events
+  to   = azurerm_container_app.events[0]
 }
 
 output "events_internal_url" {

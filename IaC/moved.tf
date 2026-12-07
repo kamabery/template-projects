@@ -24,3 +24,19 @@ moved {
   from = azurerm_role_assignment.kv_secrets_officer
   to   = azurerm_role_assignment.kv_secrets_officer[0]
 }
+
+# appservice-free (appservice.tf) made the registry and the API's container app optional too.
+moved {
+  from = azurerm_container_registry.main
+  to   = azurerm_container_registry.main[0]
+}
+
+moved {
+  from = azurerm_role_assignment.acr_pull
+  to   = azurerm_role_assignment.acr_pull[0]
+}
+
+moved {
+  from = azurerm_container_app.api
+  to   = azurerm_container_app.api[0]
+}

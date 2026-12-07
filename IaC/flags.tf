@@ -15,8 +15,6 @@ locals {
     Flags__TableEndpoint = "https://${element(split("/", var.flags_table.storage_account_id), 8)}.table.core.windows.net/"
     Flags__TableName     = var.flags_table.name
     Flags__Environment   = local.flags_environment
-    # DefaultAzureCredential picks the user-assigned identity by its client id.
-    AZURE_CLIENT_ID = azurerm_user_assigned_identity.app.client_id
   } : {}
 }
 

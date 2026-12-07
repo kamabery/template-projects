@@ -16,7 +16,7 @@ terraform {
     # not model. See frontend.react.tf.
     azapi = {
       source  = "Azure/azapi"
-      version = "~> 2.2"
+      version = "~> 2.12"
     }
 
     random = {

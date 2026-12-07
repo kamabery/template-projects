@@ -843,8 +843,15 @@ resource names here or leave a dangling reference in a scaffold. Every directory
 `single_writer`, `server_name`, `storage_account_name` — so `containerapp.api.tf` reads only
 `module.database.*`. The single `source` line in `database.tf` is what `dbProvider` rewrites, through
 a `dbProviderModule` switch symbol beside the three that already exist. **Add an output to one
-module and you must add it to all three**, or the scaffold that picked a different provider stops
-planning.
+module and you must add it to all four** (postgres, sqlserver, sqlite and none), or the scaffold that picked a
+different provider stops planning.
+
+**`hosting` picks the API's compute** (`appservice.tf`): `containerapps` by default, or `appservice-free`, one F1
+plan and web app per environment that serves the UI from its wwwroot. Under it the Container Apps environment, the
+container apps, the registry and the Static Web Apps all count to zero, which is why they are indexed `[0]` and
+`moved.tf` (and each add-on file, for its own) carries the moves. Read the API's address from `local.api_url`, never
+from a resource. `tests/appservice*.tftest.hcl` hold the store fixed with `override_module`, so they plan the same
+whichever provider shipped.
 
 **No `//#if` regions in any `.tf` file, ever.** `.tf` is not a file type the scaffolding engine knows
 how to conditionally process, and `Remove-FalseRegions` only resolves symbols that are statically
@@ -1296,7 +1303,7 @@ future session doesn't have to re-read it:
   PascalCase occurrence at all, which is what the `nameBlazorProject` symbol in `aspire-base` and
   `aspire-ui-react` exists to rewrite. `Assert-ProseSubstitutionSafe` in `stage.ps1` fails staging
   over both; if a file genuinely needs the token, make it `copyOnly` and pass it to that check.
-- Don't add an output to one `IaC/modules/database-*` module without adding it to all three.
+- Don't add an output to one `IaC/modules/database-*` module without adding it to all four.
   `containerapp.api.tf` reads them by name and only one module ships, so a missing output breaks
   exactly the scaffolds that chose a different provider.
 - Don't make `MigrateAsync` unconditional to "fix" the deployed schema. The deploy workflow's
