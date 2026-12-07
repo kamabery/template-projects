@@ -116,3 +116,82 @@ run "refuses_without_the_external_tenant" {
 
   expect_failures = [terraform_data.entra_external_configured]
 }
+
+# App roles (specs/app-roles.md): declared per environment, each member and (opt-in) the QA user assigned.
+run "declares_each_app_role_and_assigns_its_members" {
+  command = plan
+
+  variables {
+    auth_app_roles = {
+      FlagAdmin = { description = "Toggles flags.", members = ["aaaaaaaa-0000-0000-0000-000000000001"], qa_user = true }
+      Reader    = { description = "Reads." }
+    }
+  }
+
+  assert {
+    condition     = join(",", sort([for r in azuread_application.spa.app_role : r.value])) == "FlagAdmin,Reader"
+    error_message = "Each auth_app_roles entry is an app role whose value is its name."
+  }
+
+  assert {
+    condition     = alltrue([for r in azuread_application.spa.app_role : r.allowed_member_types == toset(["User"]) && r.enabled])
+    error_message = "App roles are enabled and held by users."
+  }
+
+  assert {
+    condition     = join(",", keys(azuread_app_role_assignment.member)) == "FlagAdmin/aaaaaaaa-0000-0000-0000-000000000001"
+    error_message = "Each listed member is assigned its role."
+  }
+
+  assert {
+    condition     = join(",", keys(azuread_app_role_assignment.qa)) == "FlagAdmin"
+    error_message = "The QA user holds only the roles that opt it in."
+  }
+}
+
+run "declares_no_roles_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(azuread_application.spa.app_role) == 0 && length(azuread_app_role_assignment.member) == 0 && length(azuread_app_role_assignment.qa) == 0
+    error_message = "With no auth_app_roles there are no roles and no assignments."
+  }
+}
+
+run "refuses_a_role_name_a_token_cannot_carry" {
+  command = plan
+
+  variables {
+    auth_app_roles = { "Flag Admin" = { description = "x" } }
+  }
+
+  expect_failures = [var.auth_app_roles]
+}
+
+# App Service takes Auth:* as app settings: the add-on's wiring merges this map into appservice.tf.
+run "app_service_settings_carry_auth" {
+  command = plan
+
+  variables {
+    auth_admin_email = "admin@example.test"
+  }
+
+  assert {
+    condition     = join(",", sort(keys(local.auth_app_settings))) == "Auth__AdminEmail,Auth__Audience,Auth__Authority,Auth__ClientId,Auth__Scope"
+    error_message = "The App Service settings are the container's Auth__* env, the admin email included when set."
+  }
+
+  assert {
+    condition     = local.auth_app_settings["Auth__Authority"] == "https://shelfqa.ciamlogin.com/11111111-2222-3333-4444-555555555555/v2.0"
+    error_message = "Auth__Authority is the External tenant's issuer."
+  }
+}
+
+run "app_service_settings_leave_out_an_unset_admin_email" {
+  command = plan
+
+  assert {
+    condition     = !contains(keys(local.auth_app_settings), "Auth__AdminEmail")
+    error_message = "No admin email, no Auth__AdminEmail."
+  }
+}

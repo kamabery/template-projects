@@ -6,7 +6,8 @@
 #
 # Per environment (dev, staging, each j<NNN> preview) this creates, in the External tenant:
 #   - one app registration: a public SPA client whose redirect URIs are the front end's, which also
-#     exposes the "access" scope its own access tokens are issued for (aud = its client id)
+#     exposes the "access" scope its own access tokens are issued for (aud = its client id), and the
+#     app roles auth_app_roles declares, assigned to their members (and the QA user where opted in)
 #   - its link to the tenant's sign-in user flow
 #   - one QA user (email + generated password), the password kept in this environment's Key Vault
 # All of it is destroyed with the environment.
@@ -43,6 +44,26 @@ variable "auth_admin_email" {
   default     = null
 }
 
+variable "auth_app_roles" {
+  description = <<-EOT
+    App roles (specs/app-roles.md), per environment: name => { description, members, qa_user }. The name is the role a
+    token carries in its roles claim and [RequireRole("<name>")] checks. members are External tenant user object ids;
+    qa_user = true also gives the role to this environment's QA user (a preview's tests act as it; leave it false in
+    prod). Empty declares no roles.
+  EOT
+  type = map(object({
+    description = string
+    members     = optional(list(string), [])
+    qa_user     = optional(bool, false)
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name in keys(var.auth_app_roles) : can(regex("^[A-Za-z][A-Za-z0-9._-]*$", name))])
+    error_message = "An app role name starts with a letter and has only letters, digits, '.', '_' and '-' (it is a token claim value)."
+  }
+}
+
 # var.tfc_azure_dynamic_credentials is declared in providers.tf.
 locals {
   external_credentials = try(var.tfc_azure_dynamic_credentials.aliases["EXTERNAL"], null)
@@ -52,6 +73,23 @@ locals {
   auth_scope     = "openid profile offline_access ${azuread_application.spa.client_id}/access"
 
   graph_app_id = "00000003-0000-0000-c000-000000000000"
+
+  # Auth:* as App Service app settings: the add-on's wiring merges this into appservice.tf, as it adds the same values
+  # to the container's env in containerapp.api.tf.
+  auth_app_settings = merge(
+    {
+      Auth__Authority = local.auth_authority
+      Auth__Audience  = local.auth_client_id
+      Auth__ClientId  = local.auth_client_id
+      Auth__Scope     = local.auth_scope
+    },
+    var.auth_admin_email == null ? {} : { Auth__AdminEmail = var.auth_admin_email },
+  )
+
+  # One assignment per role and member, keyed "<role>/<object id>".
+  auth_role_members = merge([
+    for role, r in var.auth_app_roles : { for m in r.members : "${role}/${m}" => { role = role, principal = m } }
+  ]...)
 }
 
 provider "azuread" {
@@ -80,6 +118,10 @@ resource "terraform_data" "entra_external_configured" {
 
 resource "random_uuid" "access_scope" {}
 
+resource "random_uuid" "app_role" {
+  for_each = var.auth_app_roles
+}
+
 data "azuread_service_principal" "graph" {
   client_id = local.graph_app_id
 }
@@ -102,6 +144,19 @@ resource "azuread_application" "spa" {
       admin_consent_description  = "Call the ${local.base_name} API as the signed-in user."
       user_consent_display_name  = "Call the ${local.base_name} API"
       user_consent_description   = "Call the ${local.base_name} API as you."
+    }
+  }
+
+  # Entra puts the roles a user is assigned in the access token's roles claim.
+  dynamic "app_role" {
+    for_each = var.auth_app_roles
+    content {
+      id                   = random_uuid.app_role[app_role.key].result
+      value                = app_role.key
+      display_name         = app_role.key
+      description          = app_role.value.description
+      allowed_member_types = ["User"]
+      enabled              = true
     }
   }
 
@@ -178,6 +233,23 @@ resource "msgraph_resource_action" "user_flow_link" {
   }
 
   depends_on = [azuread_service_principal.spa, azuread_application_identifier_uri.spa]
+}
+
+resource "azuread_app_role_assignment" "member" {
+  for_each = local.auth_role_members
+
+  app_role_id         = random_uuid.app_role[each.value.role].result
+  principal_object_id = each.value.principal
+  resource_object_id  = azuread_service_principal.spa.object_id
+}
+
+# Opt-in per role (qa_user): a preview's QA user can then exercise the role's endpoints.
+resource "azuread_app_role_assignment" "qa" {
+  for_each = toset([for role, r in var.auth_app_roles : role if r.qa_user])
+
+  app_role_id         = random_uuid.app_role[each.key].result
+  principal_object_id = msgraph_resource.qa_user.id
+  resource_object_id  = azuread_service_principal.spa.object_id
 }
 
 resource "random_password" "qa" {

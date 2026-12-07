@@ -71,9 +71,19 @@ Inside the API container, below the `<<addon-api-env>>` marker. The values come 
       }
 ```
 
+## 4. `IaC/appservice.tf` - the same settings on App Service F1
+
+Under `hosting = "appservice-free"` the API is a web app, not a container: the same `Auth:*` reach it as app
+settings, from the map `IaC/auth.entra-external.tf` builds. Below the `<<addon-api-settings>>` marker, inside the
+`app_settings` merge.
+
+```hcl wire file=IaC/appservice.tf at=<<addon-api-settings>> pos=below
+    local.auth_app_settings,
+```
+
 ---
 
-## 4. The External tenant - once, by hand
+## 5. The External tenant - once, by hand
 
 Terraform cannot create an Entra External ID tenant. Before the first deploy, create the tenant, a
 sign-in user flow in it, and an app registration HCP signs in as (see the header of
@@ -101,4 +111,12 @@ cd IaC && terraform init -backend=false && terraform test -var-file=envs/ephemer
   environment.
 - Reads are anonymous and every POST/PUT/PATCH/DELETE needs a signed-in user. Opt a write out with
   `[AllowAnonymous]`, as the Development harness does.
+- App roles: `[RequireRole("<Role>")]` on an action or controller lets only a caller whose access token's `roles`
+  claim holds that role through (403 otherwise); with sign-in off it is open, as writes are. Declare a role in Azure
+  per environment in `IaC/envs/<environment>.tfvars`:
+  `auth_app_roles = { Admin = { description = "...", members = ["<External tenant user object id>"], qa_user = true } }`
+  (`qa_user` gives it to that environment's QA user: true on previews, false in prod). Locally, add it to
+  `.aspire/keycloak/app-realm.json` as a `spa` client role (`roles.client.spa`) and give it to `qa`
+  (`users[].clientRoles.spa`); the realm's `spa-client-roles` mapper puts it in the `roles` claim.
+- Under `hosting = "appservice-free"` the same `Auth:*` reach the API as app settings (`local.auth_app_settings`).
 - The MAUI host does not sign in yet; it shows no sign-in control.

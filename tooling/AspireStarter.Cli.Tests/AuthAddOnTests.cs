@@ -42,6 +42,19 @@ public sealed class AuthAddOnTests : IDisposable
         }
         """;
 
+    private const string AppService = """
+        resource "azurerm_linux_web_app" "api" {
+          app_settings = merge(
+            local.api_identity_settings,
+            local.flags_settings,
+            # <<addon-api-settings>> - scaffolding inserts add-on app settings maps below this line.
+            {
+              ASPNETCORE_ENVIRONMENT = "Production"
+            },
+          )
+        }
+        """;
+
     private void Scaffold(string addOns)
     {
         Write(".aspirestarter.json", $$"""
@@ -50,6 +63,7 @@ public sealed class AuthAddOnTests : IDisposable
             """);
         Write(".aspire/apphost.cs", AppHost);
         Write("IaC/containerapp.api.tf", ContainerApp);
+        Write("IaC/appservice.tf", AppService);
     }
 
     private void Write(string rel, string text) => WriteTo(_root, rel, text);
@@ -93,6 +107,10 @@ public sealed class AuthAddOnTests : IDisposable
         var containerApp = Read("IaC/containerapp.api.tf");
         foreach (var key in new[] { "Auth__Authority", "Auth__Audience", "Auth__ClientId", "Auth__Scope" })
             containerApp.ShouldContain(key, Case.Sensitive);
+
+        // App Service F1 takes the same values as app settings (specs/app-roles.md).
+        var appService = Read("IaC/appservice.tf");
+        appService.IndexOf("local.auth_app_settings,", StringComparison.Ordinal).ShouldBeGreaterThan(appService.IndexOf("<<addon-api-settings>>", StringComparison.Ordinal));
 
         File.Exists(Path.Combine(_root, ".aspire/keycloak/app-realm.json")).ShouldBeTrue();
         Read(".aspirestarter.json").ShouldContain("\"auth\"", Case.Sensitive);
@@ -139,5 +157,6 @@ public sealed class AuthAddOnTests : IDisposable
         Add(AuthTemplate()).ShouldBe(0, _output.ToString());
 
         Read("IaC/containerapp.api.tf").ShouldBe(once);
+        Read("IaC/appservice.tf").Split("local.auth_app_settings").Length.ShouldBe(2);
     }
 }
