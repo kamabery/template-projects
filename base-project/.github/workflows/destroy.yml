@@ -2,6 +2,7 @@
 # Terraform destroys what that commit's IaC made. All the work is in the locked workflow (see deploy.yml).
 
 name: destroy
+run-name: destroy ${{ inputs.environment }}
 
 on:
   workflow_dispatch:

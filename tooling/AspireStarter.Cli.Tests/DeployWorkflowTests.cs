@@ -43,6 +43,8 @@ public sealed class DeployWorkflowTests
         destroy.ShouldContain(Locked);
         destroy.ShouldContain("      action: destroy\n");
         destroy.ShouldContain("      commit: ${{ inputs.commit }}\n");
+        // Every preview's destroy runs on main, so the factory tells its own run from another's by this name.
+        destroy.ShouldContain("\nrun-name: destroy ${{ inputs.environment }}\n");
         destroy.ShouldContain("  group: deploy-${{ inputs.environment }}\n");
         Workflow.ReplaceLineEndings("\n").ShouldContain("  group: deploy-${{ inputs.environment }}\n");
     }
