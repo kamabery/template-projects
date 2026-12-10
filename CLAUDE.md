@@ -18,6 +18,13 @@ to be packed; the workspace root is not — see "Templating status" for what tha
 
 ---
 
+## Vault ideas
+
+When the Obsidian checkout is available, start at
+`D:/code/obsidian/main-vault/knowledge/long-horizon-ideas/templates/index.md`.
+Consult the linked ideas and drafts when planning template work or writing specs.
+Keep template specs in this repository.
+
 ## 1. Think Before Coding
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
