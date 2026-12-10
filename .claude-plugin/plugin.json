@@ -1,7 +1,7 @@
 {
   "name": "aspire-starter",
   "version": "1.1.0",
-  "description": "boot-strap-app creates a new AspireStarter solution; enhance-app adds events, React, Blazor or sign-in to an existing one through the aspire-addon CLI; deploy-app makes one deployable through HCP Terraform and gets its ephemeral previews applied.",
+  "description": "boot-strap-app creates a new AspireStarter solution; enhance-app adds events, React, Blazor or sign-in to an existing one through the aspire-addon CLI; deploy-app makes one deployable and gets its ephemeral previews applied.",
   "author": {
     "name": "Kurt Mabery"
   },

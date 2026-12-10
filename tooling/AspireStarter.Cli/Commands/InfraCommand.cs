@@ -8,7 +8,7 @@ internal sealed record InfraFinding(string File, string Problem);
 
 /// <summary>
 /// The scaffold's infrastructure: <c>check</c> says whether every local resource has its Azure twin
-/// and the deployment runs on HCP Terraform with no production and no VMs; <c>adopt</c> brings an
+/// and a preview is applied by the locked workflow, with no production and no VMs; <c>adopt</c> brings an
 /// older scaffold's pack-owned infra files up to the installed pack.
 /// </summary>
 internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter output)
@@ -18,14 +18,22 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
     // Files the pack owns outright. adopt overwrites them; a project changes them through the pack.
     private static readonly string[] PackOwned =
     [
-        "IaC/backend.tf", "IaC/guards.tf", "IaC/envs/ephemeral.tfvars", "IaC/tests/ephemeral.tftest.hcl", "IaC/RESOURCE-MAP.md",
-        ".github/workflows/deploy.yml", ".github/scripts/wait-for-outputs.sh",
+        "IaC/backend.tf", "IaC/providers.tf", "IaC/guards.tf", "IaC/envs/ephemeral.tfvars", "IaC/tests/ephemeral.tftest.hcl", "IaC/RESOURCE-MAP.md",
+        ".github/workflows/deploy.yml", ".github/workflows/destroy.yml", ".github/scripts/front-end-only.sh",
     ];
 
     // Files the pack seeds and the project then tunes. adopt writes them only when they are missing.
     private static readonly string[] PackSeeded = ["IaC/envs/staging.tfvars"];
 
-    private static readonly string[] Leftovers = ["IaC/envs/prod.tfvars", "IaC/bootstrap"];
+    private static readonly string[] Leftovers = 
+    [
+        "IaC/envs/prod.tfvars", "IaC/bootstrap",
+        // Only the deploy that ran on HCP Terraform used these.
+        ".github/scripts/terraform-init.sh", ".github/scripts/terraform-init.test.sh",
+        ".github/scripts/wait-for-outputs.sh", ".github/scripts/wait-for-outputs.test.sh",
+    ];
+
+    private const string LockedWorkflow = "kamabery/ai-factory/.github/workflows/preview-terraform.yml@main";
 
     private static readonly JsonSerializerOptions JsonOutput = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -35,8 +43,8 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
     [GeneratedRegex("""resource\s+"(azurerm_(linux_|windows_)?virtual_machine(_scale_set)?|azurerm_orchestrated_virtual_machine_scale_set|azurerm_kubernetes_cluster)"|avm-res-compute-virtualmachine|avm-res-containerservice-managedcluster""")]
     private static partial Regex Forbidden();
 
-    [GeneratedRegex(@"cloud\s*\{")]
-    private static partial Regex CloudBlock();
+    [GeneratedRegex(@"^\s*backend\s+""azurerm""", RegexOptions.Multiline)]
+    private static partial Regex AzureBackend();
 
     [GeneratedRegex(@"^\s*push\s*:", RegexOptions.Multiline)]
     private static partial Regex PushTrigger();
@@ -48,7 +56,7 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
 
         var findings = Findings(root, ManifestStore.Load(root));
         if (json) output.WriteLine(JsonSerializer.Serialize(new { findings }, JsonOutput));
-        else if (findings.Count == 0) output.WriteLine("infra check: every local resource has its Azure twin, state is on HCP, no production, no VMs.");
+        else if (findings.Count == 0) output.WriteLine("infra check: every local resource has its Azure twin, state is in Azure, no production, no VMs.");
         else
         {
             output.WriteLine($"infra check: {findings.Count} finding(s)");
@@ -65,8 +73,10 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
 
         if (!Has("IaC")) return [new("IaC/", $"missing; {AdoptHint}")];
 
-        if (!CloudBlock().IsMatch(Text("IaC/backend.tf")))
-            findings.Add(new("IaC/backend.tf", $"state is not on HCP Terraform (no cloud {{}} block); {AdoptHint}"));
+        if (!AzureBackend().IsMatch(Text("IaC/backend.tf")))
+            findings.Add(new("IaC/backend.tf", $"state is not in Azure Storage (no azurerm backend); {AdoptHint}"));
+        if (Text("IaC/providers.tf").Contains("tfc_azure_dynamic_credentials"))
+            findings.Add(new("IaC/providers.tf", $"signs in as only HCP Terraform could; {AdoptHint}"));
         if (!Has("IaC/envs/ephemeral.tfvars"))
             findings.Add(new("IaC/envs/ephemeral.tfvars", $"missing, so a job preview has nothing to apply; {AdoptHint}"));
         if (Has("IaC/envs/prod.tfvars"))
@@ -79,8 +89,10 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
             findings.Add(new(".github/workflows/deploy.yml", $"missing; {AdoptHint}"));
         else if (PushTrigger().IsMatch(workflow))
             findings.Add(new(".github/workflows/deploy.yml", $"deploys on push; it must be dispatch-only; {AdoptHint}"));
-        else if (!workflow.Contains("TF_WORKSPACE"))
-            findings.Add(new(".github/workflows/deploy.yml", $"does not run Terraform in an HCP workspace; {AdoptHint}"));
+        else if (!workflow.Contains(LockedWorkflow))
+            findings.Add(new(".github/workflows/deploy.yml", $"does not run Terraform in the locked workflow, so Azure refuses its sign-in; {AdoptHint}"));
+        if (!Has(".github/workflows/destroy.yml"))
+            findings.Add(new(".github/workflows/destroy.yml", $"missing, so a preview cannot be taken down; {AdoptHint}"));
 
         foreach (var tf in Directory.EnumerateFiles(Path.Combine(root, "IaC"), "*.tf", SearchOption.AllDirectories))
         {

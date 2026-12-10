@@ -21,7 +21,7 @@ package dependency without asking. Nothing the CLI writes may be half-applied.
 |---|---|
 | `add <events\|ui-react\|ui-blazor\|auth>` | Instantiates the add-on in a temp directory, then copies new files and skips files identical apart from line endings. Refuses if any file differs. Plans every wiring edit in memory, then writes everything and records the add-on in `.aspirestarter.json`. |
 | `adopt` | Writes a manifest into a scaffold made before manifests existed, inferring its add-ons from its folders. |
-| `infra check` | Proves every AppHost resource has its Azure twin: state on HCP, no production, no VMs. |
+| `infra check` | Proves every AppHost resource has its Azure twin: state in Azure, no production, no VMs. |
 | `infra adopt` | Overwrites a fixed list of pack-owned infra files from a fresh `aspire-base` instance of the **installed** pack. |
 
 The facts that drive this spec:
@@ -196,5 +196,5 @@ nothing-half-applied rule.
 3. **Part 3.** After its options are decided. It is the only part that changes template source (new
    markers) as well as the CLI.
 
-Each part is its own branch and PR, with the CLI suite and `tooling/verify/standalone.ps1` run before
+Each part is its own branch and PR, with the CLI suite and the factory's canary run before
 merging any part that changes shipped content.

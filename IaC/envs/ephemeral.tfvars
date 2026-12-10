@@ -4,7 +4,7 @@ project_name = "template"
 location = "centralus"
 
 # One factory job's preview. The workflow passes -var environment=j<NNN> (the job id), which names
-# the resource group and the HCP workspace after it; nothing here names an environment.
+# the resource group and the state file after it; nothing here names an environment.
 
 # Idle previews cost nothing to keep the API warm: scale to zero, and never past one replica.
 api_min_replicas = 0
@@ -15,8 +15,8 @@ include_events = false
 
 log_retention_days = 30
 
-# Tagged so a sweep can find a preview that outlived its job. HCP destroys the workspace on its
-# auto-destroy timer as well; this is the belt to that pair of braces.
+# Tagged so a sweep can find a preview that outlived its job. The factory's own sweep
+# destroys it after 24 hours.
 tags = {
   ephemeral = "true"
 }

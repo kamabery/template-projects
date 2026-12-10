@@ -60,7 +60,7 @@ output "database_server_fqdn" {
 }
 
 output "database_role" {
-  description = "The login a preview on the platform uses. The workflow creates it (HCP's runners cannot reach the server). Null with a server of its own."
+  description = "The login a preview on the platform uses. The workflow creates it (the server's firewall keeps Terraform's runner out). Null with a server of its own."
   value       = module.database.role_name
 }
 

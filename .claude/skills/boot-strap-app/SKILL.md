@@ -326,7 +326,7 @@ dotnet test tests/<name>.apphost.tests   # starts the AppHost (aspire start --is
                                          # telemetry back: a read is one trace with its database span
                                          # and entity log. Needs the aspire CLI, and Docker unless SQLite.
 
-aspire-addon infra check             # every local resource has its Azure twin; HCP state; no prod, no VMs
+aspire-addon infra check             # every local resource has its Azure twin; Azure state; no prod, no VMs
 
 cd IaC && terraform init -backend=false && terraform validate && terraform fmt -check -recursive
 terraform test -var-file=envs/ephemeral.tfvars   # offline, every provider mocked

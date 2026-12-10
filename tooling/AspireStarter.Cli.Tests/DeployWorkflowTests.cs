@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace AspireStarter.Cli.Tests;
 
@@ -13,40 +14,83 @@ public sealed class DeployWorkflowTests
     {
         Workflow.ShouldContain("      since:");
         Workflow.ShouldContain("fetch-depth: 0");
-        Workflow.ShouldContain("bash ../.github/scripts/front-end-only.sh");
+        Workflow.ShouldContain("bash .github/scripts/front-end-only.sh");
+    }
+
+    private const string Locked = "    uses: kamabery/ai-factory/.github/workflows/preview-terraform.yml@main\n";
+
+    // This file is on the job's branch, where an agent can edit it, so it holds no identity that can apply. Azure lets
+    // that one sign in only from the locked workflow.
+    [Theory]
+    [InlineData("current", "outputs")]
+    [InlineData("registry", "registry")]
+    [InlineData("apply", "apply")]
+    public void Terraform_RunsOnlyInTheLockedWorkflow(string job, string action)
+    {
+        Job(job).ShouldContain(Locked);
+        Job(job).ShouldContain($"      action: {action}\n");
+        Workflow.ShouldNotContain("setup-terraform");
+        Workflow.ShouldNotContain("TF_API_TOKEN");
+        Workflow.ShouldNotContain("terraform output -");
+    }
+
+    // The preview is torn down by Terraform too, at the commit it was applied at and never beside an apply of it.
+    [Fact]
+    public void TheDestroy_RunsInTheLockedWorkflow_AtTheCommitItIsGiven()
+    {
+        var destroy = File.ReadAllText(RepoPaths.File("base-project/.github/workflows/destroy.yml")).ReplaceLineEndings("\n");
+
+        destroy.ShouldContain(Locked);
+        destroy.ShouldContain("      action: destroy\n");
+        destroy.ShouldContain("      commit: ${{ inputs.commit }}\n");
+        // Every preview's destroy runs on main, so the factory tells its own run from another's by this name.
+        destroy.ShouldContain("\nrun-name: destroy ${{ inputs.environment }}\n");
+        destroy.ShouldContain("  group: deploy-${{ inputs.environment }}\n");
+        Workflow.ReplaceLineEndings("\n").ShouldContain("  group: deploy-${{ inputs.environment }}\n");
+    }
+
+    // build and everything after it hang off registry, which is skipped only when `current` found the preview up: a
+    // fresh or swept preview has no front end to publish to, so it must take the full path whatever changed.
+    [Fact]
+    public void AFrontEndOnlyDeploy_SkipsTheApplies_OnlyWhenThePreviewIsUp()
+    {
+        Job("current").ShouldContain("if: needs.decide.outputs.front_end_only == 'true'");
+        Job("registry").ShouldContain("!contains(needs.current.outputs.outputs, '\"react_url\"')");
+        Job("registry").ShouldContain("!contains(needs.current.outputs.outputs, '\"blazor_web_url\"')");
+        Job("build").ShouldContain("needs.registry.result == 'success'");
+        Job("apply").ShouldContain("needs.build.result == 'success'");
+        Job("publish").ShouldContain("(needs.registry.result == 'skipped' && needs.current.result == 'success')");
+    }
+
+    // A failed `current` (Azure refusing the sign-in, say) says nothing about whether the preview is up.
+    [Fact]
+    public void AFailedReadOfThePreview_StopsTheDeploy()
+    {
+        Job("registry").ShouldContain("needs.current.result != 'failure'");
+    }
+
+    // The locked workflow leaves secrets out of its outputs, so the publish reads them from Azure, masked.
+    [Theory]
+    [InlineData("publish the React front end", "react")]
+    [InlineData("publish the Blazor WebAssembly front end", "blazor")]
+    public void AStaticWebAppsToken_IsReadFromAzure_AndMasked(string step, string app)
+    {
+        Step(step).ShouldContain($"ends_with(name, '-{app}-$TF_ENV')");
+        Step(step).ShouldContain("az staticwebapp secrets list");
+        Step(step).ShouldContain("echo \"::add-mask::$token\"");
+        File.ReadAllText(RepoPaths.File($"IaC/frontend.{(app == "react" ? "react" : "blazor-web")}.tf"))
+            .ShouldContain($"\"stapp-${{local.base_name}}-{app}-${{var.environment}}\"");
     }
 
     [Theory]
-    [InlineData("terraform apply (registry and database)")]
-    [InlineData("read outputs")]
-    [InlineData("build and push images")]
-    [InlineData("open the database firewall for this runner")]
-    [InlineData("create the preview's database login")]
-    [InlineData("apply the schema")]
-    [InlineData("seed the SQLite file if the share is empty")]
-    [InlineData("terraform apply")]
-    [InlineData("terraform apply (Blazor CORS origin)")]
-    [InlineData("publish the Functions consumer")]
-    public void AFrontEndOnlyDeploy_SkipsEveryStepThatIsNotThePublish(string step)
+    [InlineData("j012", true)]
+    [InlineData("dev", false)]
+    [InlineData("prod", false)]
+    public void OnlyAJobPreview_IsDeployed(string environment, bool allowed)
     {
-        var name = $"- name: {step}\n";
-        var at = Workflow.ReplaceLineEndings("\n").IndexOf(name, StringComparison.Ordinal);
-        at.ShouldBeGreaterThan(-1, step);
-
-        var next = Workflow.ReplaceLineEndings("\n")[(at + name.Length)..].TrimStart();
-        next.ShouldStartWith("if: env.FRONT_END_ONLY != 'true'");
-    }
-
-    // 2026-11-18, two factory canaries in a row: HCP made the state's outputs readable over a minute after
-    // the apply returned, so `terraform output` gave up ("current outputs were not ready to be read within
-    // the deadline") or, behind `|| true`, read as empty. Every apply waits until its outputs read.
-    [Theory]
-    [InlineData("terraform apply (registry and database)")]
-    [InlineData("terraform apply")]
-    [InlineData("terraform apply (Blazor CORS origin)")]
-    public void EveryApply_WaitsUntilItsOutputsRead(string step)
-    {
-        Step(step).ShouldContain("bash ../.github/scripts/wait-for-outputs.sh");
+        var pattern = Regex.Match(Step("refuse anything but a job preview"), @"=~ (\S+) \]\]").Groups[1].Value;
+        pattern.ShouldNotBeEmpty();
+        Regex.IsMatch(environment, pattern).ShouldBe(allowed);
     }
 
     // An `echo "X=$(terraform output -raw x)"` cannot fail the step: echo succeeds whatever the read did,
@@ -69,7 +113,6 @@ public sealed class DeployWorkflowTests
     {
         var step = Step("read outputs");
         step.ShouldNotContain("terraform output -raw");
-        step.ShouldContain("terraform output -json");
         step.ShouldContain("for k in $required resource_group_name key_vault_name database_provider appdb_connection_secret_name; do");
     }
 
@@ -87,8 +130,8 @@ public sealed class DeployWorkflowTests
     public void TheDeployPath_ReadsTheHostingFromTheEnvironmentsTfvars()
     {
         var step = Step("decide the deploy path");
-        step.ShouldContain("""hosting=$(sed -nE 's/^[[:space:]]*hosting[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' "envs/${TF_VARS}.tfvars" | tail -1)""");
-        step.ShouldContain("echo \"HOSTING=${hosting:-containerapps}\" >> \"$GITHUB_ENV\"");
+        step.ShouldContain("""hosting=$(sed -nE 's/^[[:space:]]*hosting[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' IaC/envs/ephemeral.tfvars | tail -1)""");
+        step.ShouldContain("echo \"hosting=${hosting:-containerapps}\" >> \"$GITHUB_OUTPUT\"");
     }
 
     // On App Service the UI ships inside the API's zip, so a front-end-only deploy is the full deploy.
@@ -103,7 +146,6 @@ public sealed class DeployWorkflowTests
 
     [Theory]
     [InlineData("build and push images")]
-    [InlineData("terraform apply (Blazor CORS origin)")]
     [InlineData("publish the React front end")]
     [InlineData("publish the Blazor WebAssembly front end")]
     public void AnAppServiceDeploy_SkipsTheImagesAndTheStaticWebApps(string step)
@@ -160,29 +202,12 @@ public sealed class DeployWorkflowTests
     private static string Condition(string name) =>
         Step(name).Split('\n').Select(l => l.Trim()).First(l => l.StartsWith("if:", StringComparison.Ordinal));
 
-    [Fact]
-    public async Task TheOutputsWait_PassesItsOwnCases()
-    {
-        var output = await RunTest("base-project/.github/scripts/wait-for-outputs.test.sh");
-
-        output.ShouldContain("ok   gives up after its deadline", Case.Sensitive, output);
-    }
-
     [Theory]
     [InlineData("base-project/.github/scripts/front-end-only.sh")]
     [InlineData("base-project/.github/scripts/front-end-only.test.sh")]
-    [InlineData("base-project/.github/scripts/wait-for-outputs.sh")]
-    [InlineData("base-project/.github/scripts/wait-for-outputs.test.sh")]
     public void TheDecisionScripts_Ship_WithoutACarriageReturn(string rel)
     {
         File.ReadAllText(RepoPaths.File(rel)).ShouldNotContain("\r");
-    }
-
-    // A fresh preview has no token to publish with, so it must take the full path whatever changed.
-    [Fact]
-    public void AFrontEndOnlyDeploy_NeedsTheEnvironmentToHaveBeenApplied()
-    {
-        Workflow.ShouldContain("""elif [ -z "$(terraform output -raw "$key" 2>/dev/null || true)" ]; then""");
     }
 
     // The shared server's isolation, which only tooling/verify/postgres-roles.ps1 can run: without the
@@ -212,6 +237,16 @@ public sealed class DeployWorkflowTests
             SELECT pg_advisory_xact_lock(7242001);
             SELECT format('{statement}
             """.ReplaceLineEndings("\n").Replace("\n", "\n          "));
+    }
+
+    // A job's text, from its id to the next job's.
+    private static string Job(string id)
+    {
+        var workflow = Workflow.ReplaceLineEndings("\n");
+        var jobs = workflow[workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)..];
+        var job = Regex.Match(jobs, $@"^  {id}:\n(?:(?!  \w+:\n).*\n?)*", RegexOptions.Multiline).Value;
+        job.ShouldNotBeEmpty(id);
+        return job;
     }
 
     // A step's text, from its name to the next step's.
