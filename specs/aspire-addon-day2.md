@@ -196,5 +196,5 @@ nothing-half-applied rule.
 3. **Part 3.** After its options are decided. It is the only part that changes template source (new
    markers) as well as the CLI.
 
-Each part is its own branch and PR, with the CLI suite and `tooling/verify/standalone.ps1` run before
+Each part is its own branch and PR, with the CLI suite and the factory's canary run before
 merging any part that changes shipped content.
