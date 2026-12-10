@@ -16,10 +16,12 @@ $mutations = @(
        Find = '(?s)  retry = \{.*?\r?\n  \}\r?\n'; With = '' }
     @{ Name = 'retry regex no longer matches the real error'; File = $entra
        Find = 'The application id \.\* is invalid'; With = 'The application id .* is not valid' }
-    @{ Name = 'FRONT_END_ONLY guard removed from terraform apply'; File = $workflow
-       Find = "(- name: terraform apply\r?\n)\s+if: env\.FRONT_END_ONLY != 'true'\r?\n"; With = '$1' }
-    @{ Name = 'front-end-only no longer checks the environment was applied'; File = $workflow
-       Find = 'elif \[ -z "\$\(terraform output -raw "\$key" 2>/dev/null \|\| true\)" \]; then'; With = 'elif false; then' }
+    @{ Name = 'a front-end-only deploy always applies'; File = $workflow
+       Find = " &&\r?\n\s+!contains\(needs\.current\.outputs\.outputs, '.react_url.'\) && !contains\([^)]*\)"; With = '' }
+    @{ Name = 'the deploy goes on when the preview could not be read'; File = $workflow
+       Find = " && needs\.current\.result != 'failure'"; With = '' }
+    @{ Name = 'apply no longer in the locked workflow'; File = $workflow
+       Find = '(?s)(  apply:.*?uses: )kamabery/ai-factory/\.github/workflows/preview-terraform\.yml@main'; With = '$1./.github/workflows/mine.yml' }
     @{ Name = '--no-renames removed'; File = $script
        Find = 'diff --name-only --no-renames'; With = 'diff --name-only' }
     @{ Name = 'REVOKE removed'; File = $workflow

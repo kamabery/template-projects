@@ -1,5 +1,5 @@
 # On the factory's platform (locals.tf) a preview uses the shared vault and there is no vault here:
-# setup-platform.ps1 grants HCP's and the workflow's identities on it once, and the database module
+# the factory's preview setup grants the locked workflow's and the build's identities on it once, and the database module
 # grants the app its own secrets one by one, so no preview can read another's.
 #
 # Where database connection strings live. The container apps reference them by secret URI and
@@ -7,8 +7,8 @@
 # secret value - and therefore none is written into Terraform state as an app setting.
 #
 # The generated password itself IS in state, because Terraform generated it. That is the honest
-# limit of this arrangement, and the reason state lives in HCP Terraform, encrypted at rest and
-# readable only by the workspace's team (see backend.tf).
+# limit of this arrangement, and the reason state lives in a storage account only the locked
+# workflow's identity and its owner can read (see backend.tf).
 
 resource "azurerm_key_vault" "main" {
   count = local.on_platform ? 0 : 1

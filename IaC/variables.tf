@@ -68,13 +68,13 @@ variable "cors_allowed_origins" {
 }
 
 variable "deployer_object_id" {
-  description = "Object id of the identity the deploy workflow signs in to Azure as (the factory's GitHub Actions app). It gets Key Vault Secrets User on this environment's vault, so the schema step can read the connection string. Set on the HCP variable set by setup-azure.ps1; null for a developer's own apply."
+  description = "Object id of the identity the deploy workflow signs in to Azure as (the factory's GitHub Actions app). It gets Key Vault Secrets User on this environment's vault, so the schema step can read the connection string. Set by the locked workflow; null for a developer's own apply."
   type        = string
   default     = null
 }
 
 variable "platform" {
-  description = "The factory's shared platform, which j<NNN> previews run on (see local.on_platform). Set on the HCP variable set by the factory's setup-platform.ps1; null means every environment has a stack of its own."
+  description = "The factory's shared platform, which j<NNN> previews run on (see local.on_platform). Set by the locked workflow; null means every environment has a stack of its own."
   type = object({
     location                   = string
     environment_id             = string

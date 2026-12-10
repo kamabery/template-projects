@@ -5,8 +5,8 @@
 #
 # A preview on the factory's platform has no server here. It gets databases on the shared server,
 # whose names carry its id, and a login of its own - a role this configuration cannot create, because
-# HCP's runners sit outside Azure and the firewall keeps them out. deploy.yml creates it from the
-# GitHub runner, which opens the firewall for the schema step anyway. See "On the platform" in
+# the firewall keeps Terraform's runner out. deploy.yml creates it from the build's runner, which
+# opens the firewall for the schema step anyway. See "On the platform" in
 # IaC/README.md.
 
 locals {

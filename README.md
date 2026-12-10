@@ -194,6 +194,9 @@ deployed application. `terraform validate` is the check that runs.
 
 ### Testing the IaC for real
 
+> `standalone.ps1` and `live.ps1` deploy through HCP Terraform, which this repo left on 2026-12-10, so neither works
+> until it is rewritten. The factory's canary is the live check meanwhile.
+
 `tooling/verify/standalone.ps1` deploys a fresh postgres + React scaffold from the current commit to
 Azure, with nothing borrowed from claude-factory: its own HCP Terraform organization, its own Entra
 apps and its own private GitHub repository. It is the check that the templates work for someone who

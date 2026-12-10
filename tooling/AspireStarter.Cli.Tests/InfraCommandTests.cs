@@ -22,9 +22,9 @@ public sealed class InfraCommandTests : IDisposable
 
     private bool Exists(string rel) => File.Exists(Path.Combine(_root, rel)) || Directory.Exists(Path.Combine(_root, rel));
 
-    private const string DispatchOnly = "on:\n  workflow_dispatch:\n    inputs: {}\nenv:\n  TF_WORKSPACE: x\n";
+    private const string DispatchOnly = "on:\n  workflow_dispatch:\n    inputs: {}\njobs:\n  apply:\n    uses: kamabery/ai-factory/.github/workflows/preview-terraform.yml@main\n";
 
-    // A React + SQLite scaffold whose infrastructure is already HCP-ready.
+    // A React + SQLite scaffold whose infrastructure is ready to preview.
     private void ReadyScaffold(string apphostResources = "")
     {
         Write(".aspirestarter.json", """
@@ -38,7 +38,7 @@ public sealed class InfraCommandTests : IDisposable
             {{apphostResources}}
             builder.Build().Run();
             """);
-        Write("IaC/backend.tf", "terraform {\n  cloud {}\n}\n");
+        Write("IaC/backend.tf", "terraform {\n  backend \"azurerm\" {}\n}\n");
         Write("IaC/guards.tf", "resource \"terraform_data\" \"no_production\" {}\n");
         Write("IaC/envs/dev.tfvars");
         Write("IaC/envs/ephemeral.tfvars");
@@ -48,13 +48,14 @@ public sealed class InfraCommandTests : IDisposable
         Write("IaC/frontend.react.tf");
         Write("src/ui/react/public/staticwebapp.config.json", """{ "navigationFallback": { "rewrite": "/index.html" } }""");
         Write(".github/workflows/deploy.yml", DispatchOnly);
+        Write(".github/workflows/destroy.yml", DispatchOnly);
     }
 
     private int Check(bool json = false) =>
         new InfraCommand(new AddCommandTests.FakeRunner((_, _) => { }), _output).Check(_root, json);
 
     [Fact]
-    public void AnHcpReadyScaffold_WithATwinForEveryResource_Passes()
+    public void AReadyScaffold_WithATwinForEveryResource_Passes()
     {
         ReadyScaffold();
 
@@ -226,7 +227,7 @@ public sealed class InfraCommandTests : IDisposable
     // aspire-base, as the installed pack would instantiate it, reduced to the infra files.
     private static AddCommandTests.FakeRunner BaseTemplate() => new((dir, _) =>
     {
-        WriteTo(dir, "IaC/backend.tf", "terraform {\n  cloud {}\n}\n");
+        WriteTo(dir, "IaC/backend.tf", "terraform {\n  backend \"azurerm\" {}\n}\n");
         WriteTo(dir, "IaC/guards.tf", "resource \"terraform_data\" \"no_production\" {}\n");
         WriteTo(dir, "IaC/main.tf", "# fresh from the pack\n");
         WriteTo(dir, "IaC/envs/staging.tfvars", "include_events = false\n");
@@ -234,7 +235,9 @@ public sealed class InfraCommandTests : IDisposable
         WriteTo(dir, "IaC/tests/ephemeral.tftest.hcl", "run \"x\" {}\n");
         WriteTo(dir, "IaC/RESOURCE-MAP.md", "map\n");
         WriteTo(dir, ".github/workflows/deploy.yml", DispatchOnly);
-        WriteTo(dir, ".github/scripts/wait-for-outputs.sh", "# from the pack\n");
+        WriteTo(dir, ".github/workflows/destroy.yml", DispatchOnly);
+        WriteTo(dir, ".github/scripts/front-end-only.sh", "# from the pack\n");
+        WriteTo(dir, "IaC/providers.tf", "# from the pack\n");
     });
 
     private void LocalStateScaffold(string addOns = "")
@@ -271,11 +274,14 @@ public sealed class InfraCommandTests : IDisposable
 
         Adopt(BaseTemplate()).ShouldBe(0, _output.ToString());
 
-        Read("IaC/backend.tf").ShouldContain("cloud {}");
+        Read("IaC/backend.tf").ShouldContain("backend \"azurerm\" {}");
         Exists("IaC/guards.tf").ShouldBeTrue();
         Read(".github/workflows/deploy.yml").ShouldNotContain("push:");
-        // The adopted deploy.yml runs it after every apply; without it every step that follows fails.
-        Read(".github/scripts/wait-for-outputs.sh").ShouldBe("# from the pack\n");
+        // deploy.yml runs the script; without destroy.yml the preview cannot be taken down; an older providers.tf signs in
+        // the way only HCP Terraform could.
+        Read(".github/scripts/front-end-only.sh").ShouldBe("# from the pack\n");
+        Exists(".github/workflows/destroy.yml").ShouldBeTrue();
+        Read("IaC/providers.tf").ShouldBe("# from the pack\n");
         Exists("IaC/envs/ephemeral.tfvars").ShouldBeTrue();
         Exists("IaC/envs/staging.tfvars").ShouldBeTrue();
         Exists("IaC/tests/ephemeral.tftest.hcl").ShouldBeTrue();
@@ -292,6 +298,36 @@ public sealed class InfraCommandTests : IDisposable
 
         Exists("IaC/envs/prod.tfvars").ShouldBeFalse();
         Exists("IaC/bootstrap").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Adopt_RemovesTheScriptsOnlyTheHcpDeployRan()
+    {
+        LocalStateScaffold();
+        foreach (var f in new[] { "terraform-init.sh", "terraform-init.test.sh", "wait-for-outputs.sh", "wait-for-outputs.test.sh" })
+            Write($".github/scripts/{f}");
+
+        Adopt(BaseTemplate()).ShouldBe(0, _output.ToString());
+
+        foreach (var f in new[] { "terraform-init.sh", "terraform-init.test.sh", "wait-for-outputs.sh", "wait-for-outputs.test.sh" })
+            Exists($".github/scripts/{f}").ShouldBeFalse(f);
+    }
+
+    // HCP Terraform is gone (2026-12-09): state there, or a deploy that runs there, can never be applied again.
+    [Fact]
+    public void AScaffoldStillOnHcp_IsReported()
+    {
+        ReadyScaffold();
+        Write("IaC/backend.tf", "terraform {\n  cloud {}\n}\n");
+        Write("IaC/providers.tf", "variable \"tfc_azure_dynamic_credentials\" {}\n");
+        Write(".github/workflows/deploy.yml", "on:\n  workflow_dispatch:\nenv:\n  TF_WORKSPACE: x\n");
+        File.Delete(Path.Combine(_root, ".github/workflows/destroy.yml"));
+
+        Check().ShouldBe(1);
+
+        var report = _output.ToString();
+        foreach (var file in new[] { "IaC/backend.tf", "IaC/providers.tf", ".github/workflows/deploy.yml", ".github/workflows/destroy.yml" })
+            report.ShouldContain(file);
     }
 
     [Fact]
@@ -325,7 +361,7 @@ public sealed class InfraCommandTests : IDisposable
         Adopt(BaseTemplate()).ShouldBe(0, _output.ToString());
 
         Read("IaC/main.tf").ShouldBe("# fresh from the pack\n");
-        Read("IaC/backend.tf").ShouldContain("cloud {}");
+        Read("IaC/backend.tf").ShouldContain("backend \"azurerm\" {}");
     }
 
     [Fact]

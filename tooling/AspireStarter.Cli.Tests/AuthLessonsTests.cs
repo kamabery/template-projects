@@ -84,6 +84,23 @@ public sealed class AuthLessonsTests
         Entra.ShouldContain("IaC/envs/");
     }
 
+    // Sign-in needs a second identity, in the External tenant; without its client id the providers use the main one.
+    [Theory]
+    [InlineData("azuread")]
+    [InlineData("msgraph")]
+    public void TheExternalTenantsProviders_SignInAsItsOwnApp(string provider)
+    {
+        var block = Entra[Entra.IndexOf($"provider \"{provider}\" {{", StringComparison.Ordinal)..];
+        block[..block.IndexOf("\n}", StringComparison.Ordinal)].ShouldContain("var.entra_external_client_id");
+    }
+
+    [Fact]
+    public void NoTerraform_ReadsHcpsCredentials()
+    {
+        foreach (var tf in Directory.EnumerateFiles(Path.GetDirectoryName(RepoPaths.File("IaC/providers.tf"))!, "*.tf"))
+            File.ReadAllText(tf).ShouldNotContain("tfc_azure_dynamic_credentials", customMessage: tf);
+    }
+
     // [RequireRole] reads the access token's top-level roles claim, which Entra sends for app roles; Keycloak puts
     // client roles under resource_access unless a mapper copies them up (specs/app-roles.md).
     [Fact]

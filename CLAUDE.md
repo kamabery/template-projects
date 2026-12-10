@@ -126,7 +126,8 @@ packaging/                     the template pack's .csproj; NOT in template.slnx
 tooling/                       the aspire-addon CLI + its tests (tooling.slnx); NOT in template.slnx
 tooling/verify/                checks on the deploy path no suite can run, independent of the factory:
                                mutations.ps1 (no Azure, no Docker), postgres-roles.ps1 (Docker),
-                               standalone.ps1 (a real deploy on its own HCP org, STANDALONE_HCP_ORG)
+                               standalone.ps1 (a real deploy on its own HCP org; broken
+                               since the move off HCP, 2026-12-10)
 artifacts/                     generated: staged template trees and the .nupkgs. Not source.
 specs/                         design proposals; see "specs/ — proposals not yet implemented"
 ```
