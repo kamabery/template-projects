@@ -13,7 +13,8 @@ gap**, which you record as a lesson so the templates absorb it and the next run 
 Rules that do not bend:
 
 - **No production.** Environments are `dev`, `staging` and `j<NNN>` previews. `IaC/guards.tf`
-  refuses `prod`; never remove or weaken it, and never add a `prod.tfvars`.
+  refuses `prod`; never remove or weaken it, and never add a `prod.tfvars` or set `production`. A project
+  that runs production has a human-written `prod.tfvars` with `production = true`, applied by hand, never by you.
 - **Container Apps and Function Apps only.** No VMs, scale sets or AKS; `infra check` refuses them.
 - **Registry-verified modules first** (`Azure/avm-res-*`) for anything new, then plain provider
   resources; never a module of your own.

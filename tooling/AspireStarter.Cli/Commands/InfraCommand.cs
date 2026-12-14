@@ -49,6 +49,13 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
     [GeneratedRegex(@"^\s*push\s*:", RegexOptions.Multiline)]
     private static partial Regex PushTrigger();
 
+    // A hand-applied production opts in (IaC/guards.tf's production variable); anything else in prod.tfvars is a leftover.
+    [GeneratedRegex(@"^\s*production\s*=\s*true\b", RegexOptions.Multiline)]
+    private static partial Regex ProductionOptIn();
+
+    private static bool OptsIntoProduction(string root) =>
+        File.Exists(Path.Combine(root, "IaC/envs/prod.tfvars")) && ProductionOptIn().IsMatch(File.ReadAllText(Path.Combine(root, "IaC/envs/prod.tfvars")));
+
     public int Check(string startDirectory, bool json)
     {
         var root = ManifestStore.FindRoot(startDirectory);
@@ -79,8 +86,8 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
             findings.Add(new("IaC/providers.tf", $"signs in as only HCP Terraform could; {AdoptHint}"));
         if (!Has("IaC/envs/ephemeral.tfvars"))
             findings.Add(new("IaC/envs/ephemeral.tfvars", $"missing, so a job preview has nothing to apply; {AdoptHint}"));
-        if (Has("IaC/envs/prod.tfvars"))
-            findings.Add(new("IaC/envs/prod.tfvars", $"production is out of scope; {AdoptHint}, which removes it"));
+        if (Has("IaC/envs/prod.tfvars") && !OptsIntoProduction(root))
+            findings.Add(new("IaC/envs/prod.tfvars", $"production is out of scope unless it sets production = true; {AdoptHint}, which removes it"));
         if (!Text("IaC/guards.tf").Contains("\"no_production\""))
             findings.Add(new("IaC/guards.tf", $"missing its no_production guard, so nothing refuses a prod plan; {AdoptHint}"));
 
@@ -175,6 +182,7 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
             var removed = new List<string>();
             foreach (var rel in Leftovers)
             {
+                if (rel == "IaC/envs/prod.tfvars" && OptsIntoProduction(root)) continue;
                 var path = Path.Combine(root, rel);
                 if (File.Exists(path)) File.Delete(path);
                 else if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
