@@ -83,6 +83,15 @@ public sealed class InfraCommandTests : IDisposable
         text.ShouldContain("infra adopt");
     }
 
+    [Fact]
+    public void AProdTfvarsThatOptsIntoProduction_IsNotReported()
+    {
+        ReadyScaffold();
+        Write("IaC/envs/prod.tfvars", "environment = \"prod\"\nproduction  = true\n");
+
+        Check().ShouldBe(0, _output.ToString());
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("""{ "routes": [] }""")]
@@ -298,6 +307,17 @@ public sealed class InfraCommandTests : IDisposable
 
         Exists("IaC/envs/prod.tfvars").ShouldBeFalse();
         Exists("IaC/bootstrap").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Adopt_KeepsAProdTfvarsThatOptsIntoProduction()
+    {
+        LocalStateScaffold();
+        Write("IaC/envs/prod.tfvars", "environment = \"prod\"\nproduction  = true\n");
+
+        Adopt(BaseTemplate()).ShouldBe(0, _output.ToString());
+
+        Exists("IaC/envs/prod.tfvars").ShouldBeTrue();
     }
 
     [Fact]
