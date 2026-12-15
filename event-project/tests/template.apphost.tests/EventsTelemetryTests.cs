@@ -100,10 +100,10 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
         var polling = traces.EnumerateArray()
             .Where(t => !before.Contains(t.GetProperty("traceId").GetString()!))
             .Where(IsPolling)
-            .Select(t => t.GetProperty("title").GetString())
+            .Select(t => t.GetRawText())
             .ToList();
 
-        polling.ShouldBeEmpty($"Polling traces: {string.Join(", ", polling.Distinct())}");
+        polling.Count.ShouldBe(0, $"Polling traces: {string.Join(Environment.NewLine, polling)}");
     }
 
     private static bool IsConsumer(JsonElement span) =>
@@ -123,11 +123,13 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
         return traces.EnumerateArray().Select(t => t.GetProperty("traceId").GetString()!).ToHashSet();
     }
 
-    // A trace whose root is a database call, or the daemon's high-water mark check: work nobody asked for.
+    // A trace whose root is a database call, the daemon's high-water mark check or Wolverine's health check:
+    // work nobody asked for.
     private static bool IsPolling(JsonElement trace)
     {
         var title = trace.GetProperty("title").GetString()!;
         return title.Contains("highwatermark", StringComparison.OrdinalIgnoreCase)
+               || title.Contains("wolverine_node", StringComparison.OrdinalIgnoreCase)
                || Spans(trace).Any(s => Name(s) == title && IsDatabase(s));
     }
 }

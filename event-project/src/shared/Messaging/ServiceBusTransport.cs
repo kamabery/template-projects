@@ -46,6 +46,10 @@ public static class ServiceBusTransport
             "Integration event handlers, which CloudEventDispatcher calls",
             type => type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICloudEventHandler<>))));
 
+        // Wolverine's nodes check on each other every few seconds, and each check would be a root trace in
+        // Application Insights (specs/events-telemetry.md, E8).
+        options.Durability.NodeAssignmentHealthCheckTracingEnabled = false;
+
         var transport = configuration["Events:Transport"] ?? "local";
 
         if (!transport.Equals("azureservicebus", StringComparison.OrdinalIgnoreCase))

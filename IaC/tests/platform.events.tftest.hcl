@@ -161,7 +161,7 @@ run "event_grid_delivers_to_the_queue_the_function_reads" {
   override_resource {
     target          = azurerm_servicebus_queue.order_approved
     override_during = plan
-    values          = { id = "/subscriptions/s/resourceGroups/r/providers/Microsoft.ServiceBus/namespaces/n/queues/widget-completed" }
+    values          = { id = "/subscriptions/s/resourceGroups/r/providers/Microsoft.ServiceBus/namespaces/n/queues/completed" }
   }
   override_resource {
     target          = azurerm_user_assigned_identity.app
@@ -182,8 +182,8 @@ run "event_grid_delivers_to_the_queue_the_function_reads" {
     error_message = "The topic takes CloudEvents as they are."
   }
   assert {
-    condition     = local.eventgrid_topic.subscription.event_delivery_schema == "CloudEventSchemaV1_0" && local.eventgrid_topic.subscription.filter.included_event_types == ["widget.completed.v1"]
-    error_message = "The subscription delivers widget.completed.v1, still as a CloudEvent."
+    condition     = local.eventgrid_topic.subscription.event_delivery_schema == "CloudEventSchemaV1_0" && endswith(one(local.eventgrid_topic.subscription.filter.included_event_types), ".completed.v1")
+    error_message = "The subscription delivers the completed event, still as a CloudEvent."
   }
   assert {
     condition     = local.eventgrid_topic.subscription.delivery_with_resource_identity.destination.service_bus_queue.resource_id == azurerm_servicebus_queue.order_approved.id

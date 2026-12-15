@@ -39,6 +39,22 @@ public class ServiceBusTransportTests
         queue.IsListener.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("local")]
+    [InlineData("azureservicebus")]
+    public void Wolverines_own_health_check_is_not_traced(string transport)
+    {
+        var options = new WolverineOptions();
+
+        options.UseConfiguredTransport(Configuration(new()
+        {
+            ["Events:Transport"] = transport,
+            ["AzureServiceBus:FullyQualifiedNamespace"] = "sb-test.servicebus.windows.net",
+        }));
+
+        options.Durability.NodeAssignmentHealthCheckTracingEnabled.ShouldBeFalse();
+    }
+
     // Wolverine applies an endpoint's settings when the host starts, so this needs a started one. Its
     // external transports are stubbed: nothing connects to Service Bus.
     [Fact]

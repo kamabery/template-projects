@@ -1,6 +1,6 @@
 # Integration events: CloudEvents on the wire, AsyncAPI as the source of truth
 
-**Status:** grilled 2026-12-03, checked against main and C8-C10 added 2026-12-15, not built. Branch `feature/29-cloudevents`. Coordinated by ai-factory roadmap spec 29,
+**Status:** grilled 2026-12-03, checked against main and C8-C10 added 2026-12-15. Steps 1-3 built the same day; Event Grid is not yet proven on Azure, and no PR is open. Branch `feature/29-cloudevents`. Coordinated by ai-factory roadmap spec 29,
 which runs after 28. **Owner of the decisions:** Kurt.
 
 ## Why
@@ -180,8 +180,29 @@ contract; `tools/template.events.contractgen` generates it, through `src/shared/
 - **Tests:** events 39, red first; tooling 148.
 - **Live on the emulator** (Postgres scaffold): one trace from `POST /products/{id}/complete`, through the event store and
   the `send` span, to the Function's `product.completed.v1 process` span, whose event id is the sent message's id.
-- **Open:** the emulator container exits on a cold start, twice of two, because it signs in before its SQL Server has finished
-  upgrading; it ran after a manual restart. The producer span has no `cloudevents.*` attributes yet.
+- **Finished with step 3:** the producer span carries the `cloudevents.*` attributes (`CloudEventSpanProcessor`). The emulator
+  used to exit on a cold start because it signed in before its SQL Server had finished recovering; the AppHost now holds it
+  until the log says "Recovery is complete". Reproduced with that SQL Server held to 0.12 CPU: without the wait the emulator
+  exits 139, with it the resource is healthy.
+
+**Step 3, the other transports and Azure (2026-12-15).**
+- `IIntegrationEventPublisher` and `ICloudEventTransport` (`local`, `http`, `azureservicebus`, `eventgrid`), in the hosts and the
+  Function. `IntegrationEventForwarder` takes an event from the outbox to it. The hosts keep Wolverine's own Service Bus sender.
+- `http`: the events service's `/integration-events`, which also answers the CloudEvents webhook handshake.
+- The API forwards `events/widgets` to the events service (C8).
+- `IaC/eventgrid.tf`, on the Azure Verified Module: the topic, its subscription to the queue, and dead-lettering. Not made unless
+  `events_transport = "eventgrid"`. `functions.tf`'s storage account is that module family's too.
+- **The event store's schema:** the hosts make no tables outside Development, so on an empty store a deployed host stopped at
+  startup (`relation "event_store.wolverine_nodes" does not exist`). Each host now has a `schema` command and `deploy.yml` runs
+  it. Proven on all three stores: empty database, `schema`, then the host as Production creates, completes and reads. Fisher is not
+  one of JasperFx's resources and Polecat makes a document's table on first read, so those two hosts do one thing more.
+- **`stage.ps1`'s resource-token guard never worked:** its pattern held two backspace characters where `\b` was meant. Fixed; it
+  then refused `platform.events.tftest.hcl`, which had shipped an unrenamed event type to every scaffold.
+- **Wolverine's health check was traced.** `The_event_stores_own_polling_is_not_traced` failed now and then on SQL Server. The
+  cause: Wolverine traces its node health check by default (`wolverine_node_assignments`), a root trace every few seconds on every
+  store. The test only noticed when the database call was exported before its parent. Turned off for all hosts; the test now looks for the check by name.
+- **Open:** Microsoft's documentation does not say that Event Grid's message to Service Bus is a structured CloudEvent. Only a
+  preview can show it.
 
 ## Risks
 

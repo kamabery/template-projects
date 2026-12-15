@@ -297,7 +297,7 @@ function Assert-ResourceTokenSafe {
         $path = Join-Path $Root $rel
         if (-not (Test-Path -LiteralPath $path)) { continue }
 
-        if ([IO.File]::ReadAllText($path) -match ('(?i)' + $token + '')) {
+        if ([IO.File]::ReadAllText($path) -match ('(?i)\b' + $token + '\b')) {
             throw @"
 $rel is copyOnly and contains the resource token, which is never substituted there.
   Reword it, or drop the file from the copyOnly list in this template's template.json.
@@ -585,7 +585,7 @@ foreach ($project in @('template.events', 'template.events.polecat', 'template.e
 # Function that consumes it is store-agnostic.
 Copy-IacFiles -Root $events -Files @('containerapp.events.tf', 'servicebus.tf', 'eventgrid.tf', 'functions.tf', 'tests/platform.events.tftest.hcl')
 Assert-TerraformSubstitutionSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf')
-Assert-ResourceTokenSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf')
+Assert-ResourceTokenSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf', 'IaC/tests/platform.events.tftest.hcl')
 
 Add-TemplateConfig -Name 'aspire-events' -Root $events
 Assert-ProseSubstitutionSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf')
