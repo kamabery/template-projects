@@ -35,6 +35,11 @@ public sealed class ContractGeneratorTests : IDisposable
             /// <summary>The CloudEvents attributes each event type always carries, and its channel.</summary>
             public static class CloudEventTypes
             {
+                public static global::System.Collections.Generic.IReadOnlyList<CloudEventType> All { get; } =
+                [
+                    new(typeof(global::template.events.Contracts.ThingMadeV1), ThingMadeV1.Type, ThingMadeV1.Source, ThingMadeV1.DataSchema, ThingMadeV1.Channel),
+                ];
+
                 public static class ThingMadeV1
                 {
                     public const string Type = "thing.made.v1";

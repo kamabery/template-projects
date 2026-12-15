@@ -15,9 +15,12 @@
 
   <ItemGroup>
     <PackageReference Include="WolverineFx" />
+    <!-- Wolverine compiles at host start, and one transport test starts a host. -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <!-- For src/shared/Messaging, which names a transport but no event store. -->
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
     <!-- For the linked contract generator. -->
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

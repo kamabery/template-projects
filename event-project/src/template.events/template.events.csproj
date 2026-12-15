@@ -29,6 +29,7 @@
          the configuration selects it. -->
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
     <PackageReference Include="Marten" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />

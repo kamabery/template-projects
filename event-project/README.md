@@ -93,7 +93,7 @@ Shared, in `src/shared/` — written once, compiled into all three hosts:
 | The decision logic both handlers wrap, including the domain-to-contract mapping | `Domain/WidgetDecisions.cs` |
 | Versioned public contract and its CloudEvents constants, generated at build from `events/asyncapi.yaml` | `Contracts/Contracts.targets` |
 | Integration-event consumer - in-process under `local`, called by the Function under `azureservicebus` | `Handlers/WidgetCompletedV1Handler.cs` |
-| Reading the contract off the wire, for consumers that are not Wolverine | `Contracts/WidgetCompletedV1Wire.cs` |
+| The CloudEvents envelope: writing it on Service Bus, and reading it for a consumer that is not Wolverine | `Messaging/CloudEventSerializer.cs`, `Messaging/CloudEventDispatcher.cs` |
 | The `Events:Transport` switch: durable local queues, or publish-only to Service Bus | `Messaging/ServiceBusTransport.cs` |
 | Read model, and the rules its projection applies | `Projections/WidgetSummary.cs` |
 | HTTP surface | `Controllers/WidgetsController.cs` |

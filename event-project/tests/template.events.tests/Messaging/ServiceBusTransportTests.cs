@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using template.events.Messaging;
 using template.events.Contracts;
 using template.events.tests.Infrastructure;
 using Wolverine;
 using Wolverine.AzureServiceBus;
+using Wolverine.Runtime;
 
 namespace template.events.tests.Messaging;
 
@@ -34,6 +37,50 @@ public class ServiceBusTransportTests
 
         queue.Subscriptions.ShouldNotBeEmpty();
         queue.IsListener.ShouldBeFalse();
+    }
+
+    // Wolverine applies an endpoint's settings when the host starts, so this needs a started one. Its
+    // external transports are stubbed: nothing connects to Service Bus.
+    [Fact]
+    public async Task Service_Bus_transport_writes_CloudEvents()
+    {
+        using var host = await Host.CreateDefaultBuilder()
+            .UseWolverine(options =>
+            {
+                options.Discovery.DisableConventionalDiscovery();
+                options.Services.DisableAllExternalWolverineTransports();
+                options.UseConfiguredTransport(Configuration(new()
+                {
+                    ["Events:Transport"] = "azureservicebus",
+                    ["AzureServiceBus:FullyQualifiedNamespace"] = "sb-test.servicebus.windows.net",
+                }));
+            })
+            .StartAsync();
+
+        host.Services.GetRequiredService<IWolverineRuntime>().Options.Transports
+            .GetOrCreate<AzureServiceBusTransport>()
+            .Queues[CloudEventTypes.WidgetCompletedV1.Channel]
+            .DefaultSerializer.ShouldBeOfType<CloudEventSerializer>();
+    }
+
+    // The AppHost publishes the emulator on whatever ports it is given and declares the queues itself.
+    // Wolverine's emulator mode assumes fixed ports, and provisioning needs the management one.
+    [Fact]
+    public void The_AppHosts_connection_string_is_used_and_nothing_is_provisioned_over_it()
+    {
+        const string emulator = "Endpoint=sb://localhost:61234;SharedAccessKeyName=k;SharedAccessKey=v;UseDevelopmentEmulator=true;";
+        var options = new WolverineOptions();
+
+        options.UseConfiguredTransport(Configuration(new()
+        {
+            ["Events:Transport"] = "azureservicebus",
+            ["ConnectionStrings:servicebus"] = emulator,
+        }));
+
+        var transport = options.Transports.GetOrCreate<AzureServiceBusTransport>();
+        transport.ConnectionString.ShouldBe(emulator);
+        transport.AutoProvision.ShouldBeFalse();
+        transport.SystemQueuesEnabled.ShouldBeFalse();
     }
 
     [Fact]

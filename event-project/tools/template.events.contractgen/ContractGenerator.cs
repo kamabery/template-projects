@@ -43,8 +43,15 @@ public static class ContractGenerator
             /// <summary>The CloudEvents attributes each event type always carries, and its channel.</summary>
             public static class CloudEventTypes
             {
+                public static global::System.Collections.Generic.IReadOnlyList<CloudEventType> All { get; } =
+                [
 
             """);
+
+        foreach (var name in messages.Select(message => message.ClrName))
+            code.Append($"        new(typeof(global::template.events.Contracts.{name}), {name}.Type, {name}.Source, {name}.DataSchema, {name}.Channel),\n");
+
+        code.Append("    ];\n\n");
 
         code.AppendJoin("\n", messages.Select(message => $$"""
                 public static class {{message.ClrName}}

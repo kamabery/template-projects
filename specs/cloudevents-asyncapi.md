@@ -169,7 +169,19 @@ contract; `tools/template.events.contractgen` generates it, through `src/shared/
   pass their events suites; the Postgres image and the Function's publish build.
 - **Live trace tests:** 3/3 in the Postgres scaffold with `Flags__Store=manifest`, changed in that throwaway copy only. In this
   workspace the AppHost suite did not run: `flags-register` finishes, but Aspire keeps reporting it as Running, so `api`
-  waits for it forever (three runs, 2026-12-15; seen in the feature-flags build too). Not caused by this change, and not fixed here.
+  waits for it (seen once here, and in the feature-flags build; two earlier runs also got no result, cause not seen). Not fixed here.
+
+**Step 2, CloudEvents on Service Bus (2026-12-15).** The seam in `src/shared/Messaging/`: `CloudEventFactory`,
+`CloudEventSerializer` (publishing hosts), `CloudEventDispatcher` and `ICloudEventHandler<T>` (the Function).
+- Every event in the spec is routed to its own channel's queue, so a new event needs no transport code.
+- An event that can never be read is dead-lettered at once with its reason. A handler's failure is still retried.
+- **Emulator connection fixed:** Wolverine's emulator mode assumes ports 5672 and 5300, and on random ports the events service
+  could not start. It now uses the AppHost's connection string and provisions nothing there; the port is no longer pinned.
+- **Tests:** events 39, red first; tooling 148.
+- **Live on the emulator** (Postgres scaffold): one trace from `POST /products/{id}/complete`, through the event store and
+  the `send` span, to the Function's `product.completed.v1 process` span, whose event id is the sent message's id.
+- **Open:** the emulator container exits on a cold start, twice of two, because it signs in before its SQL Server has finished
+  upgrading; it ran after a manual restart. The producer span has no `cloudevents.*` attributes yet.
 
 ## Risks
 

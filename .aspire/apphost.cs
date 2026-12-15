@@ -348,13 +348,10 @@ if (events is not null)
         // accepting a EULA and starts its own companion SQL Server, and on the sqlite branch it is
         // the only thing that needs Docker - which is why this is opt-in rather than the default.
         //
-        // The AMQP port is pinned because Wolverine's UseAzureServiceBusEmulator() addresses the
-        // emulator at its well-known ports rather than through service discovery. It also needs the
-        // management endpoint on 5300; if that turns out not to be reachable, the fallback is to
-        // drop AutoProvision() in the events service and rely on the queue declared just below,
-        // which Aspire writes into the emulator's own configuration.
+        // Whatever ports it gets: the events service connects with the connection string referenced
+        // below, and the queue is declared here, so nothing needs the management port.
         var serviceBus = builder.AddAzureServiceBus("servicebus")
-            .RunAsEmulator(emulator => emulator.WithHostPort(5672));
+            .RunAsEmulator();
 
         serviceBus.AddServiceBusQueue("widget-completed");
 

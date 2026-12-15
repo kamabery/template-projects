@@ -40,21 +40,38 @@ public static class ServiceBusTransport
             return;
         }
 
-        // A real namespace when one is configured - IaC/containerapp.events.tf sets it - and the
-        // emulator otherwise. The deployed path authenticates with the container app's managed
-        // identity (AZURE_CLIENT_ID), so there is no connection string or SAS key to carry. The
-        // emulator is addressed at its well-known ports, which is why the AppHost pins 5672.
+        // Deployed, IaC/containerapp.events.tf names the namespace and the container app's managed
+        // identity (AZURE_CLIENT_ID) signs in, so there is no connection string or SAS key to carry.
+        // Under the AppHost, the emulator's connection string arrives under its resource name.
         var fullyQualifiedNamespace = configuration["AzureServiceBus:FullyQualifiedNamespace"];
 
-        var serviceBus = string.IsNullOrWhiteSpace(fullyQualifiedNamespace)
-            ? options.UseAzureServiceBusEmulator()
-            : options.UseAzureServiceBus(fullyQualifiedNamespace, new DefaultAzureCredential());
+        if (string.IsNullOrWhiteSpace(fullyQualifiedNamespace))
+        {
+            // Not UseAzureServiceBusEmulator(): it assumes fixed ports, and the AppHost may publish the
+            // emulator on others. Nothing is provisioned either, since that needs the emulator's
+            // management port; the AppHost has already declared the queues.
+            options.UseAzureServiceBus(configuration.GetConnectionString("servicebus")
+                    ?? throw new InvalidOperationException(
+                        "Events:Transport is azureservicebus, with neither AzureServiceBus:FullyQualifiedNamespace nor ConnectionStrings:servicebus set."))
+                .SystemQueuesAreEnabled(false);
+        }
+        else
+        {
+            // Declares the queue if it is not already there. Terraform declares it too, so this is belt
+            // and braces - and it is why the identity holds Data Owner rather than Sender. Drop
+            // AutoProvision and the role together, or not at all.
+            options.UseAzureServiceBus(fullyQualifiedNamespace, new DefaultAzureCredential()).AutoProvision();
+        }
 
-        // Declares the queue if it is not already there. Terraform and the AppHost both declare it
-        // too, so this is belt and braces - and it is why the identity holds Data Owner rather than
-        // Sender. Drop AutoProvision and the role together, or not at all.
-        serviceBus.AutoProvision();
-
-        options.PublishMessage<WidgetCompletedV1>().ToAzureServiceBusQueue(CloudEventTypes.WidgetCompletedV1.Channel);
+        // Every event the spec declares, each on its own channel, as a CloudEvent. Adding an event to
+        // events/asyncapi.yaml routes it here with no change to this file.
+        foreach (var type in CloudEventTypes.All)
+        {
+            options.Publish(publish =>
+            {
+                publish.Message(type.ClrType);
+                publish.ToAzureServiceBusQueue(type.Channel).DefaultSerializer(new CloudEventSerializer());
+            });
+        }
     }
 }

@@ -39,6 +39,8 @@ package file rather than carrying one of its own. Add this `ItemGroup`:
     <!-- DefaultAzureCredential, for the deployed namespace: it picks up the container app's
          managed identity through AZURE_CLIENT_ID, so no connection string exists. -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <!-- The CloudEvents envelope every integration event travels in, on every transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
     <!-- Polecat arrives transitively via WolverineFx.Polecat; pinned explicitly anyway so the event
          store's version is visible here rather than inferred from a dependency graph. -->
     <PackageVersion Include="Polecat" Version="5.22.0" />
@@ -162,13 +164,10 @@ if (eventsEnabled
         // The emulator, so this runs with no Azure subscription. It is not free: the image requires
         // accepting a EULA and starts its own companion SQL Server, which is why this is opt-in.
         //
-        // The AMQP port is pinned because Wolverine's UseAzureServiceBusEmulator() addresses the
-        // emulator at its well-known ports rather than through service discovery. It also needs the
-        // management endpoint on 5300; if that turns out not to be reachable, drop AutoProvision()
-        // in src/shared/Messaging/ServiceBusTransport.cs and rely on the queue declared just below,
-        // which Aspire writes into the emulator's own configuration.
+        // Whatever ports it gets: the events service connects with the connection string referenced
+        // below, and the queue is declared here, so nothing needs the management port.
         var serviceBus = builder.AddAzureServiceBus("servicebus")
-            .RunAsEmulator(emulator => emulator.WithHostPort(5672));
+            .RunAsEmulator();
 
         serviceBus.AddServiceBusQueue("widget-completed");
 
@@ -289,7 +288,7 @@ show the hop through the emulator.
   half of them. `ServiceBusTransportTests` fails if one is added.
 - **Service Bus delivers at least once.** A throw in the Function abandons the message, and it is
   redelivered up to the queue's max delivery count before it goes to the dead-letter queue. A handler
-  that does real work has to be idempotent on `MessageId`.
+  that does real work has to be idempotent on the event's id.
 - **The emulator is a development affordance, not a small production broker.** It caps out at 50
   entities and 10 concurrent connections, does not persist across a container restart, and does not
   support partitioned entities.

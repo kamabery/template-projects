@@ -210,7 +210,7 @@ event-project/
   src/shared/                  LINKED source, not a project - no .csproj. Everything that is NOT
                                specific to an event store: Domain/ (the aggregate, its events and
                                commands, and WidgetDecisions - the decision logic every host shares),
-                               Contracts/ (incl. WidgetCompletedV1Wire, the body reader),
+                               Contracts/ (generated from events/asyncapi.yaml),
                                Messaging/ServiceBusTransport.cs (the Events:Transport switch),
                                Projections/WidgetSummary.cs, Controllers/,
                                Abstractions/IWidgetSummaries.cs. See its README.md
@@ -374,7 +374,7 @@ later is `aspire update`, which rewrites the `#:` directives rather than you edi
 | — | on the sqlserver branch the event store is the `eventstore` database on `sql` above — no extra resource | — |
 | — | on the sqlite branch it is a local file — no resource, no Docker | — |
 | `events` | the event-store host matching `Database:Provider` — only when `Events:Enabled` | `5090` http (`7290` https, unused); dashboard link opens `/api-docs` |
-| `servicebus` | Azure Service Bus emulator + its companion SQL Server — only when `Events:Transport=azureservicebus` | `5672` AMQP (pinned), `5300` management |
+| `servicebus` | Azure Service Bus emulator + its companion SQL Server — only when `Events:Transport=azureservicebus` | assigned by the AppHost |
 | `functions` | `template.events.functions` under Functions Core Tools, plus its implicit Azurite host storage — only when `Events:Transport=azureservicebus` | assigned by the AppHost |
 | — | Aspire dashboard | `15087` http, `17143` https |
 | — | Dashboard OTLP | `19113` gRPC, `19114` http (https profile: `21222` / `21223`) |
@@ -747,11 +747,10 @@ Consumption's target-based scaling divides queue length by `maxConcurrentCalls` 
 `host.json` and scales to zero when the queue is empty. The Function never touches an event store,
 so it scales freely even on SQLite.
 
-**The wire body is pinned by a test.** A Function is not a Wolverine endpoint, so it reads the
-Service Bus body itself through `WidgetCompletedV1Wire.Read`. Wolverine writes **camelCase**; with
-`JsonSerializerOptions.Default`, every field silently deserializes to its default value instead of
-failing. `WidgetCompletedV1WireTests` writes the body through Wolverine's own `DefaultSerializer`,
-so a Wolverine upgrade that changes it fails there, not in a deployed Function.
+**The wire body is a structured CloudEvent.** `CloudEventSerializer` writes it, replacing Wolverine's own
+JSON, and the Function reads it through `CloudEventDispatcher`, which picks the `ICloudEventHandler<T>` by
+the event's `type`. The payload is read strictly: a missing required field, an unknown `type` or a body
+that is not a CloudEvent goes to the dead-letter queue, rather than becoming a default value.
 
 **MassTransit is deliberately not here.** v9 is source-available and requires a licence key at run
 time, and its free tier is a discount you apply for — neither belongs in a template strangers run.
@@ -1362,9 +1361,8 @@ future session doesn't have to re-read it:
 - Don't add `ListenToAzureServiceBusQueue` for `widget-completed` to the events service. The Function
   is the queue's only consumer; a Wolverine listener competes with it and each quietly receives about
   half the messages. `ServiceBusTransportTests` fails over it.
-- Don't read the Service Bus body with `JsonSerializerOptions.Default`, or anything but
-  `WidgetCompletedV1Wire.Read`. Wolverine writes camelCase, and default options deserialize every
-  field of a real message to its default value without throwing.
+- Don't read the Service Bus body yourself. `CloudEventDispatcher` is strict about the contract; plain
+  `JsonSerializer` reads a missing or misnamed field as its default value without throwing.
 - Don't add `Microsoft.Azure.Functions.Worker.ApplicationInsights` to the Functions project.
   `AddServiceDefaults()` already ships the worker's logs and traces through the Azure Monitor
   distro, and `OpenTelemetryLogForwarder` would write every event to that package's provider as
