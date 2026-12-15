@@ -1,0 +1,45 @@
+# The integration events this service publishes, and the only place their shape is decided.
+# The C# contracts are generated from this file on every build: edit here, never the generated code.
+# A breaking change to a payload is a new .vN message beside the old one, never an edit to it.
+asyncapi: 3.0.0
+info:
+  title: template.events
+  version: 1.0.0
+
+channels:
+  widgetCompleted:
+    address: widget-completed
+    messages:
+      widget.completed.v1:
+        $ref: '#/components/messages/widget.completed.v1'
+    bindings:
+      servicebus:
+        queue: widget-completed
+
+operations:
+  publishWidgetCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/widgetCompleted'
+
+components:
+  messages:
+    widget.completed.v1:
+      summary: A widget was completed.
+      contentType: application/cloudevents+json
+      # The CloudEvents attributes that are the same on every event of this type.
+      headers:
+        type: object
+        properties:
+          specversion: { const: '1.0' }
+          type: { const: widget.completed.v1 }
+          source: { const: /template.events }
+          dataschema: { const: 'urn:schema:template.events:widget.completed.v1' }
+          datacontenttype: { const: application/json }
+      payload:
+        $ref: ./schemas/widget.completed.v1.json
+      examples:
+        - payload:
+            widgetId: 6f1c1b0e-9c1f-4a39-9d0e-2f6f3f0f7a11
+            name: Sprocket
+            quantity: 3

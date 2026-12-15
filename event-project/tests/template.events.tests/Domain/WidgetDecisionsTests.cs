@@ -64,9 +64,6 @@ public class WidgetDecisionsTests
         published.WidgetId.ShouldBe(widgetId);
         published.Name.ShouldBe(name);
         published.Quantity.ShouldBe(quantity);
-        published.SchemaVersion.ShouldBe(WidgetCompletedV1.CurrentSchemaVersion);
-        published.OccurredAtUtc.ShouldBe(FixedTimeProvider.DefaultNow);
-        published.MessageId.ShouldNotBe(Guid.Empty);
     }
 
     [Theory, AutoData]

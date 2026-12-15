@@ -55,6 +55,6 @@ public static class ServiceBusTransport
         // Sender. Drop AutoProvision and the role together, or not at all.
         serviceBus.AutoProvision();
 
-        options.PublishMessage<WidgetCompletedV1>().ToAzureServiceBusQueue(WidgetCompletedV1Wire.QueueName);
+        options.PublishMessage<WidgetCompletedV1>().ToAzureServiceBusQueue(CloudEventTypes.WidgetCompletedV1.Channel);
     }
 }

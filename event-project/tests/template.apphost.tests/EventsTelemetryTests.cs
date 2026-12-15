@@ -55,7 +55,7 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
 
         // The queued handler runs after the response, so wait for its span to join the trace.
         var trace = await app.TraceAsync("events", t =>
-            Spans(t).Any(s => Attribute(s, "url.path") == path) && Spans(t).Any(s => Name(s) == "widget-completed-v1"));
+            Spans(t).Any(s => Attribute(s, "url.path") == path) && Spans(t).Any(s => Name(s) == "widget.completed.v1"));
 
         var server = Spans(trace).Single(s => Kind(s) == "Server");
         Attribute(server, "entity.id").ShouldBe(id);
@@ -64,7 +64,7 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
         var traceId = trace.GetProperty("traceId").GetString()!;
         var logs = await app.Cli.JsonAsync(TimeSpan.FromMinutes(1), "otel", "logs", "events", "--trace-id", traceId);
         logs.EnumerateArray().ShouldContain(
-            l => l.GetProperty("message").GetString()!.StartsWith("Integration event widget-completed-v1 received")
+            l => l.GetProperty("message").GetString()!.StartsWith("Integration event widget.completed.v1 received")
                  && Attribute(l, "entity.id") == id,
             $"Trace {traceId} has no queued-handler log carrying entity.id.");
     }

@@ -560,6 +560,10 @@ foreach ($project in $eventHosts) {
 }
 $n += Copy-Tree -From (Join-Path $eventProject 'tests/template.events.tests') `
                 -To (Join-Path $events 'tests/template.events.tests')
+# The spec the contracts are generated from, and the generator Contracts.targets runs at build.
+foreach ($folder in @('events', 'tools')) {
+    $n += Copy-Tree -From (Join-Path $eventProject $folder) -To (Join-Path $events $folder)
+}
 # Not a project: the events slice's AppHost tests land in the base's AppHost suite folder, whose
 # default glob compiles them (specs/events-telemetry.md).
 $n += Copy-Tree -From (Join-Path $eventProject 'tests/template.apphost.tests') `

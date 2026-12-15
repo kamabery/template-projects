@@ -1,0 +1,49 @@
+<Project>
+
+  <!-- Generates the integration event contracts from events/asyncapi.yaml into obj/, before each
+       compile. Imported by every project that links Contracts/: the three hosts, the Functions
+       consumer and the test suite. Nothing generated is committed, so it cannot go stale.
+
+       An MSBuild step rather than a Roslyn source generator: source generators cannot see each
+       other's output, so a contract emitted by one would be invisible to System.Text.Json's. -->
+  <PropertyGroup>
+    <EventsRoot>$(MSBuildThisFileDirectory)../../../</EventsRoot>
+    <EventsSpec>$(EventsRoot)events/asyncapi.yaml</EventsSpec>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(EventsRoot)tools/template.events.contractgen/template.events.contractgen.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      Private="false"
+                      OutputItemType="ContractGenerator" />
+    <ContractSource Include="$(EventsSpec);$(EventsRoot)events/schemas/*.json" />
+  </ItemGroup>
+
+  <!-- In a target, because IntermediateOutputPath is not set yet where this file is imported. -->
+  <Target Name="SetContractsFile">
+    <PropertyGroup>
+      <ContractsFile>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)Contracts.g.cs</ContractsFile>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="GenerateContracts"
+          DependsOnTargets="SetContractsFile;ResolveProjectReferences"
+          BeforeTargets="BeforeCompile;CoreCompile"
+          Inputs="@(ContractSource);@(ContractGenerator)"
+          Outputs="$(ContractsFile)">
+    <Exec Command="dotnet exec &quot;@(ContractGenerator)&quot; &quot;$(EventsSpec)&quot; &quot;$(ContractsFile)&quot;" />
+  </Target>
+
+  <!-- Separate from the step above, which is skipped when nothing changed: the file still compiles. -->
+  <Target Name="CompileContracts"
+          DependsOnTargets="SetContractsFile"
+          AfterTargets="GenerateContracts"
+          BeforeTargets="BeforeCompile;CoreCompile">
+    <ItemGroup>
+      <Compile Include="$(ContractsFile)" />
+      <FileWrites Include="$(ContractsFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

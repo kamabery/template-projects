@@ -41,16 +41,12 @@ public static class WidgetDecisions
     {
         widget.EnsureCanBeCompleted();
 
-        var occurredAtUtc = clock.GetUtcNow();
-
-        var completed = new WidgetCompleted(command.WidgetId, occurredAtUtc);
+        var completed = new WidgetCompleted(command.WidgetId, clock.GetUtcNow());
 
         // Mapped explicitly rather than published as-is. The domain event stays inside the
-        // aggregate boundary; what leaves the service is the versioned contract.
+        // aggregate boundary; what leaves the service is the versioned contract, generated from
+        // events/asyncapi.yaml. Its id and time belong to the message around it, not to the payload.
         var integrationEvent = new WidgetCompletedV1(
-            MessageId: Guid.NewGuid(),
-            SchemaVersion: WidgetCompletedV1.CurrentSchemaVersion,
-            OccurredAtUtc: occurredAtUtc,
             WidgetId: widget.Id,
             Name: widget.Name,
             Quantity: widget.Quantity);

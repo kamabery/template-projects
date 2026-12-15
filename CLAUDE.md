@@ -785,7 +785,8 @@ Seven things that will bite you:
   generates — uses. `WidgetSummary` is the registered one, and it is read-side only. Registering
   `Widget` too would be a second answer to the same question.
 - **Domain events are not integration contracts.** `WidgetCompleted` stays inside the aggregate
-  boundary; `WidgetCompletedV1` is the versioned public fact, carries a stable wire name via
+  boundary; `WidgetCompletedV1` is the versioned public fact, generated at build from
+  `events/asyncapi.yaml` (never edited by hand), carries a stable wire name via
   `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Complete`. A breaking change means
   a new type, not an edited one.
 - **`shared/` is linked, not referenced, and that is what keeps MVC simple.** `WidgetsController`

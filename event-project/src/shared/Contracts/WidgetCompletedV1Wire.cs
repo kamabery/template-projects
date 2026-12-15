@@ -17,11 +17,7 @@ namespace template.events.Contracts;
 /// </remarks>
 public static class WidgetCompletedV1Wire
 {
-    /// <summary>The Service Bus queue this contract travels on. Terraform and the AppHost declare the
-    /// same name.</summary>
-    public const string QueueName = "widget-completed";
-
     public static WidgetCompletedV1 Read(ReadOnlySpan<byte> body) =>
         JsonSerializer.Deserialize<WidgetCompletedV1>(body, JsonSerializerOptions.Web)
-        ?? throw new JsonException("widget-completed-v1 message body was null.");
+        ?? throw new JsonException("widget.completed.v1 message body was null.");
 }

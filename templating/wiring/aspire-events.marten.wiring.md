@@ -38,6 +38,10 @@ package file rather than carrying one of its own. Add this `ItemGroup`:
     <PackageVersion Include="Marten" Version="9.30.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
+    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Azure Functions - the widget-completed consumer">
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Sdk" Version="2.1.0" />
@@ -257,7 +261,8 @@ show the hop through the emulator.
   via the `Apply` methods, which is what `FetchForWriting<Widget>` — the call `[AggregateHandler]`
   generates — uses. `WidgetSummary` is the registered one, and it is read-side only.
 - **Domain events are not integration contracts.** `WidgetCompleted` stays inside the aggregate
-  boundary; `WidgetCompletedV1` is the versioned public fact, carries a stable wire name via
+  boundary; `WidgetCompletedV1` is the versioned public fact, generated at build from
+  `events/asyncapi.yaml` (never edited by hand), carries a stable wire name via
   `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Approve`. A breaking change means
   a new type, not an edited one.
 - **`WolverineFx.RuntimeCompilation` is load-bearing and unreferenced by name.** Wolverine 6 removed

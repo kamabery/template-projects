@@ -21,9 +21,6 @@ public class WidgetCompletedV1WireTests
     public void Body_written_by_Wolverine_reads_back_as_the_same_contract()
     {
         var sent = new WidgetCompletedV1(
-            MessageId: Guid.NewGuid(),
-            SchemaVersion: WidgetCompletedV1.CurrentSchemaVersion,
-            OccurredAtUtc: new DateTimeOffset(2026, 10, 17, 9, 30, 0, TimeSpan.Zero),
             WidgetId: Guid.NewGuid(),
             Name: "Sprocket",
             Quantity: 3);

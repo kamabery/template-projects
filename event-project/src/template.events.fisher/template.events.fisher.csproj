@@ -54,4 +54,7 @@
     <ProjectReference Include="..\..\..\base-project\src\template.servicedefaults\template.servicedefaults.csproj" />
   </ItemGroup>
 
+  <!-- WidgetCompletedV1 and CloudEventTypes, generated from events/asyncapi.yaml. -->
+  <Import Project="..\shared\Contracts\Contracts.targets" />
+
 </Project>

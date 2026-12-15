@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Writes the integration event contracts from events/asyncapi.yaml. Run by
+       src/shared/Contracts/Contracts.targets before each events project compiles; never deployed.
+
+       Under tools/ and not src/, because deploy.yml takes the first src/*.events* project as the
+       events host. -->
+  <PropertyGroup>
+    <AssemblyName>template.events.contractgen</AssemblyName>
+    <RootNamespace>template.events.contractgen</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+</Project>

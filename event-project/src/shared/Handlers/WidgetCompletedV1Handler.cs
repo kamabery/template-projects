@@ -25,11 +25,11 @@ public partial class WidgetCompletedV1Handler(ILogger<WidgetCompletedV1Handler> 
         // A literal, not nameof(Widget): the Functions consumer links this file without the domain.
         using var scope = logger.ForEntity("Widget", message.WidgetId);
 
-        Received(logger, message.WidgetId, message.SchemaVersion, message.OccurredAtUtc);
+        Received(logger, message.WidgetId);
     }
 
     // [LoggerMessage], not LogInformation: a scaffold's Directory.Build.props makes CA1848 an error.
     [LoggerMessage(Level = LogLevel.Information,
-        Message = "Integration event widget-completed-v1 received: widget {WidgetId}, schema {SchemaVersion}, completed at {OccurredAtUtc:O}.")]
-    private static partial void Received(ILogger logger, Guid widgetId, int schemaVersion, DateTimeOffset occurredAtUtc);
+        Message = "Integration event widget.completed.v1 received: widget {WidgetId}.")]
+    private static partial void Received(ILogger logger, Guid widgetId);
 }

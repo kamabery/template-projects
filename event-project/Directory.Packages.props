@@ -72,6 +72,11 @@
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" Version="5.24.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
+    <!-- Reads events/asyncapi.yaml. Never reaches a deployed service: the generator runs at build. -->
+    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+
   <ItemGroup Label="ASP.NET Core">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
     <!-- UI only, exactly as in base-project: renders the document AddOpenApi() generates. Note it

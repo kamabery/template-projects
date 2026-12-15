@@ -18,6 +18,8 @@
     <!-- For src/shared/Messaging, which names a transport but no event store. -->
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
+    <!-- For the linked contract generator. -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="Shouldly" />
@@ -41,11 +43,21 @@
     <Compile Include="..\..\src\shared\Domain\**\*.cs" LinkBase="Shared\Domain" />
     <Compile Include="..\..\src\shared\Contracts\**\*.cs" LinkBase="Shared\Contracts" />
     <Compile Include="..\..\src\shared\Messaging\**\*.cs" LinkBase="Shared\Messaging" />
+    <!-- The build-time contract generator, without its entry point. -->
+    <Compile Include="..\..\tools\template.events.contractgen\**\*.cs"
+             Exclude="..\..\tools\template.events.contractgen\Program.cs;..\..\tools\template.events.contractgen\obj\**;..\..\tools\template.events.contractgen\bin\**"
+             LinkBase="Tools\Contractgen" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\events\asyncapi.yaml" Link="asyncapi.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\shared\Contracts\Contracts.targets" />
 
 </Project>

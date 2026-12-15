@@ -52,7 +52,7 @@ No GitHub target or canary checked has the events slice, so there is no evidence
 1. **The spec files** ship with `aspire-events`:
    - `events/asyncapi.yaml` declares one message, `widget.completed.v1`. It maps the existing `widget-completed-v1`
      wire name to the CloudEvents reverse-DNS-style convention `<resource>.<past-tense>.v<n>`. Its `source` is the
-     service URI (`/<app>/events`), its `dataschema` is the schema's own `$id`, `urn:<app>:events:widget.completed.v1` (CloudEvents requires an absolute
+     service URI (`/<app>.events`), its `dataschema` is the schema's own `$id`, `urn:schema:<app>.events:widget.completed.v1` (CloudEvents requires an absolute
      URI, so it cannot be the file's relative path), and
      `datacontenttype` is `application/json`.
    - `events/schemas/widget.completed.v1.json` (JSON Schema 2020-12) holds `widgetId`, `name` and `quantity`.
@@ -161,6 +161,15 @@ No GitHub target or canary checked has the events slice, so there is no evidence
   `JsonEventFormatter`. Wolverine 6.33's own `InteropWithCloudEvents` has no `dataschema`, writes null `topic`, `tenantid`
   and `tracestate`, and its envelope type is internal. The custom one kept the request's trace in `traceparent` and round-tripped
   through the SDK. It ran over Wolverine's TCP transport; Service Bus is proven by the emulator tests.
+
+**Step 1, the spec files and the generator (2026-12-15).** `events/asyncapi.yaml` and its schema replace the hand-written
+contract; `tools/template.events.contractgen` generates it, through `src/shared/Contracts/Contracts.targets`.
+- Under `tools/`, not `src/`: `deploy.yml` takes the first `src/*.events*` project as the events host.
+- **Tests:** events 27 (14 generator tests red first), tooling 148. Fresh scaffolds on Postgres, SQL Server and SQLite build and
+  pass their events suites; the Postgres image and the Function's publish build.
+- **Live trace tests:** 3/3 in the Postgres scaffold with `Flags__Store=manifest`, changed in that throwaway copy only. In this
+  workspace the AppHost suite did not run: `flags-register` finishes, but Aspire keeps reporting it as Running, so `api`
+  waits for it forever (three runs, 2026-12-15; seen in the feature-flags build too). Not caused by this change, and not fixed here.
 
 ## Risks
 

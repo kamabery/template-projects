@@ -65,7 +65,7 @@ curl -X POST http://localhost:5090/widgets \
   -H "Content-Type: application/json" \
   -d '{"customer":"acme","total":42.00}'
 
-# Complete it. Appends WidgetCompleted and publishes widget-completed-v1 in the same transaction.
+# Complete it. Appends WidgetCompleted and publishes widget.completed.v1 in the same transaction.
 curl -X POST http://localhost:5090/widgets/<id>/complete
 
 # Read the projection.
@@ -91,7 +91,7 @@ Shared, in `src/shared/` — written once, compiled into all three hosts:
 | Aggregate, live-aggregated from its stream | `Domain/Widget.cs` |
 | Domain events — internal, past tense, immutable | `Domain/WidgetEvents.cs` |
 | The decision logic both handlers wrap, including the domain-to-contract mapping | `Domain/WidgetDecisions.cs` |
-| Versioned public contract with a stable wire name | `Contracts/WidgetCompletedV1.cs` |
+| Versioned public contract and its CloudEvents constants, generated at build from `events/asyncapi.yaml` | `Contracts/Contracts.targets` |
 | Integration-event consumer - in-process under `local`, called by the Function under `azureservicebus` | `Handlers/WidgetCompletedV1Handler.cs` |
 | Reading the contract off the wire, for consumers that are not Wolverine | `Contracts/WidgetCompletedV1Wire.cs` |
 | The `Events:Transport` switch: durable local queues, or publish-only to Service Bus | `Messaging/ServiceBusTransport.cs` |
@@ -140,6 +140,21 @@ faster cold start; not worth it for a scaffold.
 
 No handler calls `SaveChangesAsync()` — `Policies.AutoApplyTransactions()` owns the transaction.
 Calling it yourself commits early and takes the outgoing messages out of the same unit of work.
+
+## Adding an integration event
+
+`events/asyncapi.yaml` (AsyncAPI 3) decides the shape of every event that leaves the service. The C# contracts are
+generated from it on each build, into `obj/`; there is no contract file to edit.
+
+1. Add the payload's JSON Schema as `events/schemas/<resource>.<past-tense>.v1.json`.
+2. Add the message to `events/asyncapi.yaml`: its channel, its CloudEvents attributes under `headers`, its `payload`, and an
+   example. `type` is the message's own key, and `dataschema` is the schema's `$id`.
+3. Build. `widget.completed.v1` becomes the record `WidgetCompletedV1` and the constants `CloudEventTypes.WidgetCompletedV1`.
+   A spec the generator cannot use fails the build with `EVT001` and the reason.
+4. Publish it or handle it.
+
+A breaking change is a new `.v2` message beside the `.v1`, never an edit to it: consumers still read the old one. The
+generator maps scalars and arrays of scalars; a nested object fails the build by name.
 
 ## What it deliberately does not implement
 

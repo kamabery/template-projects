@@ -19,7 +19,7 @@ namespace template.events.functions;
 /// identity-based form, so no connection string exists in either place that matters.</para>
 /// <para>A throw here abandons the message and Service Bus redelivers it, up to the queue's max
 /// delivery count and then to its dead-letter queue. That is at-least-once delivery, which is why a
-/// handler that does real work has to be idempotent on <see cref="WidgetCompletedV1.MessageId"/>.</para>
+/// handler that does real work has to be idempotent on the message id.</para>
 /// <para>Scaling: <c>maxConcurrentCalls</c> in host.json is the per-instance target. Flex
 /// Consumption divides the queue length by it to decide how many instances to run, so lowering it
 /// scales out sooner. 16 is the platform default, written down so the knob is visible.</para>
@@ -28,6 +28,6 @@ public sealed class WidgetCompletedV1Function(WidgetCompletedV1Handler handler)
 {
     [Function(nameof(WidgetCompletedV1Function))]
     public void Run(
-        [ServiceBusTrigger(WidgetCompletedV1Wire.QueueName, Connection = "servicebus")] ServiceBusReceivedMessage message) =>
+        [ServiceBusTrigger(CloudEventTypes.WidgetCompletedV1.Channel, Connection = "servicebus")] ServiceBusReceivedMessage message) =>
         handler.Handle(WidgetCompletedV1Wire.Read(message.Body.ToMemory().Span));
 }

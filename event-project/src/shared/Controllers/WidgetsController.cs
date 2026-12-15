@@ -44,7 +44,7 @@ public class WidgetsController(IMessageBus bus, IWidgetSummaries summaries, ILog
     }
 
     [HttpPost("{id:guid}/complete", Name = "CompleteWidget")]
-    [EndpointSummary("Complete a widget; appends to its stream and publishes widget-completed-v1")]
+    [EndpointSummary("Complete a widget; appends to its stream and publishes widget.completed.v1")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken)

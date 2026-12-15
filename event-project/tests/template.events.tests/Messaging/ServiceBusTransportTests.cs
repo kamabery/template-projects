@@ -30,7 +30,7 @@ public class ServiceBusTransportTests
         }));
 
         var queue = options.Transports.GetOrCreate<AzureServiceBusTransport>()
-                           .Queues[WidgetCompletedV1Wire.QueueName];
+                           .Queues[CloudEventTypes.WidgetCompletedV1.Channel];
 
         queue.Subscriptions.ShouldNotBeEmpty();
         queue.IsListener.ShouldBeFalse();
