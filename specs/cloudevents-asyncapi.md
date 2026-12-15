@@ -1,6 +1,6 @@
 # Integration events: CloudEvents on the wire, AsyncAPI as the source of truth
 
-**Status:** grilled 2026-12-03, not built. Branch `feature/cloudevents`. Coordinated by ai-factory roadmap spec 29,
+**Status:** grilled 2026-12-03, checked against main and C8-C10 added 2026-12-15, not built. Branch `feature/29-cloudevents`. Coordinated by ai-factory roadmap spec 29,
 which runs after 28. **Owner of the decisions:** Kurt.
 
 ## Why
@@ -29,6 +29,21 @@ as the source of truth**:
 | C4 | **CloudEvents on both brokers.** The Service Bus path and its Function stay, and their message body becomes a structured CloudEvent (AMQP binding). Event Grid is added as `Events:Transport=eventgrid`. The same `asyncapi.yaml` describes both, and a scaffold can switch between them with no code change. | Replacing Service Bus with Event Grid; Service Bus only for v1 |
 | C5 | **The spec comes first, and the code is generated from it.** The contract records and a `CloudEventTypes` constants class are generated from `asyncapi.yaml` and its schemas at build time. They are never edited by hand, and a check fails when they are stale. | Hand-written records, checked against the spec |
 | C7 | **Template spec first, then roadmap 29.** The factory's part (the `- Events:` grill line, `factory check events`, the SRE check) is roadmap 29 (C6). | |
+| C8 | **A write reaches the events service through the API** (2026-12-15). Its ingress stays internal, and the API forwards an events route to the `Services__events` address it is already given. Sign-in applies as on any API route. | Public ingress on previews only; public ingress everywhere |
+| C9 | **Event Grid delivers to the `widget-completed` Service Bus queue, and the same Function reads it** (2026-12-15). No webhook handshake, public endpoint or second deploy step. | The Function's Event Grid trigger (Terraform runs before the Function is published); a webhook into the events host |
+| C10 | **One Event Grid topic per environment, previews included**, in its own resource group, as the Service Bus namespace is (2026-12-15). | A shared topic on the preview platform |
+
+## What main changed since the grill (checked 2026-12-15)
+
+No GitHub target or canary checked has the events slice, so there is no evidence it was ever deployed. These are fixed here, before anything new relies on a preview:
+
+1. **The event store has no schema outside Development.** The three hosts set `AutoCreate.None`, and `deploy.yml` migrates
+   `appdb` only. `deploy.yml` gets an event-store schema step beside "apply the schema".
+2. **`functions.tf`'s storage account is keyless on plain azurerm**, which failed in `appservice-free-hosting.md`'s live
+   proof (B6b). It moves to the Azure Verified storage module, as `modules/database-none` did.
+3. **`include_events = true` is a hand edit** in the wiring files. The factory sets it (roadmap 29).
+4. **App Service F1** needs nothing: `guards.tf` refuses events there.
+5. **The default canary has `events: false`**, so the live proof is a one-off events preview, before the PR, on Kurt's yes.
 
 ## Scope
 
@@ -80,13 +95,17 @@ as the source of truth**:
    rename it here, since that would destroy and recreate the queue.
 6. **The Event Grid path (C3).** `Events:Transport=eventgrid` publishes with `Azure.Messaging.EventGrid`'s
    `EventGridPublisherClient` and `CloudEvent`, using managed identity (`DefaultAzureCredential`), from an outbox-backed
-   Wolverine handler, so the publish happens only after commit. The consumer is either an HTTP endpoint in the events
-   host or the Function's Event Grid trigger; the spike picks one. An HTTP endpoint uses the CloudEvents AspNetCore
-   binding and answers the CloudEvents webhook validation handshake (`OPTIONS`, `WebHook-Allowed-Origin`).
+   Wolverine handler, so the publish happens only after commit. The subscription delivers to the `widget-completed`
+   queue by managed identity, and the Function reads it exactly as on `azureservicebus` (C9). The spike confirms that the
+   delivered body is a structured CloudEvent; if it is not, stop and ask.
    - `IaC/eventgrid.tf` (AVM): an Event Grid topic with the `CloudEventSchemaV1_0` input schema, a subscription to the
-     consumer, Data Sender for the events identity, and a dead-letter destination.
-   - Locally, `eventgrid` has no emulator. `Events:Transport=http` sends to the consumer's endpoint with the
-     CloudEvents HTTP binding, so the HTTP path is tested with no Azure.
+     queue, EventGrid Data Sender for the events identity, and a dead-letter destination. The preview Terraform identity
+     must be allowed to grant that role, and `Microsoft.EventGrid` registered (roadmap 29, "Deploy").
+   - Locally, `eventgrid` has no emulator. `Events:Transport=http` posts to a consumer endpoint in the events host with
+     the CloudEvents HTTP binding, so the HTTP path is tested with no Azure. That endpoint answers the CloudEvents webhook
+     validation handshake (`OPTIONS`, `WebHook-Allowed-Origin`), for a webhook publisher later.
+   - **The API's forwarder (C8)** ships with the events add-on: an API route passes the request to `Services__events`,
+     and the trace continues through it.
 7. **The trace.** On every transport the hop stays in one trace, extending events-telemetry E2 past the local queue:
    the producer writes `traceparent` into the event, and the consumer continues it. Producer and consumer spans carry
    `cloudevents.event_id`, `cloudevents.event_type` and `cloudevents.event_source` (OTel semantic conventions).
@@ -116,8 +135,8 @@ as the source of truth**:
   - the `http` transport posts to the in-process consumer, and the webhook validation handshake answers correctly.
 - **AppHost** (the `aspire-telemetry-test` fixture, `Events__Enabled=true`): on `http` and on `azureservicebus`
   (the emulator), the complete request and the consumer span are one trace, and the consumer span carries `cloudevents.event_type`.
-- **`terraform test`:** `eventgrid.tf` creates a topic with the CloudEvents input schema, one subscription, the Data
-  Sender assignment and the dead-letter destination; `servicebus.tf`'s plan is unchanged.
+- **`terraform test`:** `eventgrid.tf` creates a topic with the CloudEvents input schema, one subscription to the queue, the
+  Data Sender assignment and the dead-letter destination; the Functions storage account is keyless on the AVM module; `servicebus.tf`'s plan is unchanged.
 - **The scaffold matrix** (`templating/README.md`): every store (marten, polecat, fisher) × the `local`, `http` and
   `azureservicebus` transports builds and passes.
 
@@ -127,7 +146,7 @@ as the source of truth**:
   `widget.completed.v1` as a CloudEvent on `http` and on `azureservicebus` with no code change between them.
 - Adding a `.v2` message to `asyncapi.yaml` and building produces the new record, and the hand-written code touches only the handler.
 - A deployed preview with `Events:Transport=eventgrid` delivers the event through Event Grid, in one trace that shows
-  in Application Insights. The live check runs through a factory canary (roadmap 29).
+  in Application Insights. The live check is a one-off events preview, on Kurt's yes; the write goes through the API.
 - Every suite is green and the PR is merged in template-projects.
 
 ## Risks
