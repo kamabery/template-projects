@@ -19,17 +19,8 @@ public sealed class CloudEventSerializer : IMessageSerializer
 
     public byte[] Write(Envelope envelope)
     {
-        var context = new EventContext(
-            envelope.Id.ToString(),
-            envelope.SentAt,
-            TraceParent: envelope.ParentId,
-            CorrelationId: envelope.CorrelationId,
-            CausationId: envelope.ConversationId == Guid.Empty ? null : envelope.ConversationId.ToString(),
-            // "*DEFAULT*" is how Wolverine says there is no tenant.
-            TenantId: envelope.TenantId == "*DEFAULT*" ? null : envelope.TenantId);
-
         return CloudEventFactory.Formatter
-            .EncodeStructuredModeMessage(CloudEventFactory.Create(envelope.Message!, context), out ContentType _)
+            .EncodeStructuredModeMessage(CloudEventFactory.Create(envelope.Message!, envelope.ToEventContext()), out ContentType _)
             .ToArray();
     }
 

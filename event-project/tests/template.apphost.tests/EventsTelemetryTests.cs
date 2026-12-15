@@ -8,7 +8,7 @@ namespace template.apphost.tests;
 /// <summary>
 /// The events service's telemetry, read back from Aspire's dashboard (specs/events-telemetry.md):
 /// a write is one trace through its Wolverine handler and the event store, the integration event's
-/// queued handler stays in that trace, and the store's own polling is not traced at all.
+/// consumer stays in that trace, and the store's own polling is not traced at all.
 /// </summary>
 /// <remarks>
 /// Ships with the events slice, into the AppHost suite, and shares its AppHost: the fixture starts it
@@ -18,11 +18,19 @@ namespace template.apphost.tests;
 [Trait("Category", "AppHost")]
 public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
 {
+    private const string EventType = "widget.completed.v1";
+
+    // Events__Transport in the environment picks the transport for the run; "local" without it. Under
+    // Service Bus the Function consumes, and otherwise the events service itself.
+    private static readonly string Consumer =
+        "azureservicebus".Equals(Environment.GetEnvironmentVariable("Events__Transport"), StringComparison.OrdinalIgnoreCase) ? "functions" : "events";
+
     private HttpClient events = null!;
 
     public async Task InitializeAsync()
     {
         await app.WaitAsync("events");
+        await app.WaitAsync(Consumer);
         events = new HttpClient { BaseAddress = await app.OriginOfAsync("events") };
     }
 
@@ -46,27 +54,38 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
         Spans(trace).ShouldContain(s => IsDatabase(s), "The create must carry the event store's database span.");
     }
 
+    /// <summary>
+    /// Through the API, the events service, the outbox and the transport to the consumer: one trace, and
+    /// one event named the same at both ends. Wherever the transport puts the consumer, this is the test.
+    /// </summary>
     [Fact]
-    public async Task A_complete_keeps_its_queued_handler_and_its_log_in_the_request_trace()
+    public async Task A_complete_through_the_API_and_its_consumer_are_one_trace()
     {
-        var id = await CreateAsync();
-        var path = $"/widgets/{id}/complete";
-        (await events.PostAsync(path, null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        var created = await app.Api.PostAsJsonAsync("/events/widgets", new { name = "Traced", quantity = 3 });
+        created.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("widgetId").GetString()!;
+        var path = $"/events/widgets/{id}/complete";
+        (await app.Api.PostAsync(path, null)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
-        // The queued handler runs after the response, so wait for its span to join the trace.
-        var trace = await app.TraceAsync("events", t =>
-            Spans(t).Any(s => Attribute(s, "url.path") == path) && Spans(t).Any(s => Name(s) == "widget.completed.v1"));
+        // The consumer runs after the response, so wait for its span to join the trace.
+        var trace = await app.TraceAsync("api", t => Spans(t).Any(s => Attribute(s, "url.path") == path) && Spans(t).Any(IsConsumer));
 
-        var server = Spans(trace).Single(s => Kind(s) == "Server");
-        Attribute(server, "entity.id").ShouldBe(id);
+        Spans(trace).ShouldContain(s => Kind(s) == "Server" && Attribute(s, "url.path") == $"/widgets/{id}/complete" && Attribute(s, "entity.id") == id,
+            "The forwarded request must be the events service's, in the same trace.");
         Spans(trace).ShouldContain(s => IsDatabase(s), "The complete must carry the event store's database span.");
 
+        var consumer = Spans(trace).First(IsConsumer);
+        var producer = Spans(trace).FirstOrDefault(s => Kind(s) == "Producer" && Attribute(s, "cloudevents.event_type") == EventType);
+        producer.ValueKind.ShouldNotBe(JsonValueKind.Undefined, "The trace has no producer span naming the event.");
+        Attribute(consumer, "cloudevents.event_id").ShouldBe(Attribute(producer, "cloudevents.event_id"));
+        Attribute(consumer, "cloudevents.event_source").ShouldBe(Attribute(producer, "cloudevents.event_source"));
+
         var traceId = trace.GetProperty("traceId").GetString()!;
-        var logs = await app.Cli.JsonAsync(TimeSpan.FromMinutes(1), "otel", "logs", "events", "--trace-id", traceId);
+        var logs = await app.Cli.JsonAsync(TimeSpan.FromMinutes(1), "otel", "logs", Consumer, "--trace-id", traceId);
         logs.EnumerateArray().ShouldContain(
-            l => l.GetProperty("message").GetString()!.StartsWith("Integration event widget.completed.v1 received")
+            l => l.GetProperty("message").GetString()!.StartsWith($"Integration event {EventType} received")
                  && Attribute(l, "entity.id") == id,
-            $"Trace {traceId} has no queued-handler log carrying entity.id.");
+            $"Trace {traceId} has no consumer log carrying entity.id.");
     }
 
     [Fact]
@@ -86,6 +105,9 @@ public sealed class EventsTelemetryTests(AppHostFixture app) : IAsyncLifetime
 
         polling.ShouldBeEmpty($"Polling traces: {string.Join(", ", polling.Distinct())}");
     }
+
+    private static bool IsConsumer(JsonElement span) =>
+        Kind(span) == "Consumer" && Attribute(span, "cloudevents.event_type") == EventType;
 
     private async Task<string> CreateAsync()
     {

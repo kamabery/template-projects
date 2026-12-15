@@ -168,6 +168,7 @@ jobs:
             echo "KV_NAME=$(out key_vault_name)"
             echo "DB_PROVIDER=$(out database_provider)"
             echo "APPDB_SECRET=$(out appdb_connection_secret_name)"
+            echo "EVENTSTORE_SECRET=$(out eventstore_connection_secret_name)"
             echo "DB_SERVER=$(out database_server_name)"
             echo "DB_SERVER_RG=$(out database_server_resource_group)"
             echo "DB_FQDN=$(out database_server_fqdn)"
@@ -294,6 +295,16 @@ jobs:
             --startup-project "$(ls -d src/*.api | head -1)" \
             --connection "$conn"
 
+      # The events host's tables, and its outbox's: the store's own library makes them, not EF, so the host has a
+      # command for it. Production, as deployed, and no launch profile: the store is the only thing it connects to.
+      - name: apply the event store's schema
+        if: env.EVENTSTORE_SECRET != '' && env.DB_PROVIDER != 'sqlite'
+        run: |
+          set -euo pipefail
+          events_project=$(ls -d src/*.events* | grep -v -e ".tests" -e ".functions" | head -1)
+          conn=$(az keyvault secret show --vault-name "$KV_NAME" --name "$EVENTSTORE_SECRET" --query value -o tsv)
+          ConnectionStrings__eventstore="$conn" dotnet run --project "$events_project" --no-launch-profile -c Release -- schema
+
       # SQLite has no server to connect to: the file lives on the Azure Files share the API mounts.
       # So the schema is built here and the file uploaded - once. Uploading again would overwrite
       # whatever the running service has written since, which is why this is guarded on absence
@@ -321,6 +332,23 @@ jobs:
             --connection "Data Source=$PWD/app.db"
           az storage file upload --account-name "$DB_STORAGE" --share-name data \
             --source "$PWD/app.db" --path app.db --auth-mode key
+
+      # The event store is a file of its own beside it, seeded once for the same reason.
+      - name: seed the SQLite event store if the share has none
+        if: env.EVENTSTORE_SECRET != '' && env.DB_PROVIDER == 'sqlite'
+        run: |
+          set -euo pipefail
+          exists=$(az storage file exists --account-name "$DB_STORAGE" --share-name data \
+                     --path eventstore.db --auth-mode key --query exists -o tsv)
+          if [ "$exists" = "true" ]; then
+            echo "eventstore.db is already on the share; leaving it alone."
+            exit 0
+          fi
+          events_project=$(ls -d src/*.events* | grep -v -e ".tests" -e ".functions" | head -1)
+          ConnectionStrings__eventstore="Data Source=$PWD/eventstore.db" \
+            dotnet run --project "$events_project" --no-launch-profile -c Release -- schema
+          az storage file upload --account-name "$DB_STORAGE" --share-name data \
+            --source "$PWD/eventstore.db" --path eventstore.db --auth-mode key
 
       - name: close the database firewall
         if: always() && env.DB_PROVIDER != 'sqlite' && env.DB_PROVIDER != 'none' && env.RUNNER_IP != ''

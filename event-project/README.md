@@ -53,6 +53,21 @@ containers (it accepts a EULA), Azurite for the Functions host, and Azure Functi
 $env:Events__Enabled = "true"; $env:Events__Transport = "azureservicebus"; aspire run
 ```
 
+Two more values cover Event Grid. `eventgrid` is the deployed one: the service publishes to a topic, which delivers to
+the same queue the Function reads (`IaC/eventgrid.tf`). There is no Event Grid emulator, so its local stand-in is
+`http`: the service POSTs the same CloudEvent to `Events:Endpoint`, which the AppHost points at the service's own
+`/integration-events`. It needs no Docker.
+
+| `Events:Transport` | Published by | Consumed by |
+| --- | --- | --- |
+| `local` | Wolverine's durable local queue | the service, in-process |
+| `http` | the outbox, then a POST | the service, at `/integration-events` |
+| `azureservicebus` | Wolverine's Service Bus sender | the Function |
+| `eventgrid` | the outbox, then the topic | the Function, from the same queue |
+
+Anything else fails at startup. Delivery is at least once on all four: a handler that does real work has to be idempotent
+on the event's id.
+
 The `Enabled` flag gates the **AppHost only**. Nothing inside the events service reads it — when the flag is
 off the resource is never declared, so there is nothing running that would need gating. That is why
 this is a plain configuration read rather than `Microsoft.FeatureManagement`.
@@ -92,9 +107,13 @@ Shared, in `src/shared/` — written once, compiled into all three hosts:
 | Domain events — internal, past tense, immutable | `Domain/WidgetEvents.cs` |
 | The decision logic both handlers wrap, including the domain-to-contract mapping | `Domain/WidgetDecisions.cs` |
 | Versioned public contract and its CloudEvents constants, generated at build from `events/asyncapi.yaml` | `Contracts/Contracts.targets` |
-| Integration-event consumer - in-process under `local`, called by the Function under `azureservicebus` | `Handlers/WidgetCompletedV1Handler.cs` |
+| Integration-event consumer - in the service under `local` and `http`, called by the Function under `azureservicebus` and `eventgrid` | `Handlers/WidgetCompletedV1Handler.cs` |
+| Which handler takes which event, for every host | `Handlers/IntegrationEventHandlers.cs` |
 | The CloudEvents envelope: writing it on Service Bus, and reading it for a consumer that is not Wolverine | `Messaging/CloudEventSerializer.cs`, `Messaging/CloudEventDispatcher.cs` |
-| The `Events:Transport` switch: durable local queues, or publish-only to Service Bus | `Messaging/ServiceBusTransport.cs` |
+| Publishing an event from anywhere, the Function included, and the transports it goes over | `Messaging/IIntegrationEventPublisher.cs`, `Messaging/IntegrationEventsExtensions.cs` |
+| From the outbox to that publisher, with the retries | `Messaging/IntegrationEventForwarder.cs` |
+| The `http` transport's receiver: CloudEvents over HTTP, and the webhook handshake | `Endpoints/CloudEventsEndpoint.cs` |
+| The `Events:Transport` switch, for Wolverine: handle in-process, publish to Service Bus, or forward | `Messaging/ServiceBusTransport.cs` |
 | Read model, and the rules its projection applies | `Projections/WidgetSummary.cs` |
 | HTTP surface | `Controllers/WidgetsController.cs` |
 | The one thing the controller needs from a store | `Abstractions/IWidgetSummaries.cs` |
@@ -151,7 +170,14 @@ generated from it on each build, into `obj/`; there is no contract file to edit.
    example. `type` is the message's own key, and `dataschema` is the schema's `$id`.
 3. Build. `widget.completed.v1` becomes the record `WidgetCompletedV1` and the constants `CloudEventTypes.WidgetCompletedV1`.
    A spec the generator cannot use fails the build with `EVT001` and the reason.
-4. Publish it or handle it.
+4. To handle it, write an `ICloudEventHandler<T>` in `src/shared/Handlers/` and add it to `IntegrationEventHandlers.cs`.
+   That one line covers every host and transport. An event whose `type` has no handler is dead-lettered by the
+   Function and answered with a 400 by `/integration-events`.
+5. To publish it from a command handler, put it in `OutgoingMessages`, as `WidgetDecisions` does. From an event handler,
+   the Function's included, take `IIntegrationEventPublisher` and give it `context.Next(type, time)`. That derives
+   the new event's id from the incoming one, so a redelivery publishes the same id again.
+6. In Azure, an event on a channel of its own needs its queue in `IaC/servicebus.tf` and, under `eventgrid`, its `type` on
+   a subscription in `IaC/eventgrid.tf`.
 
 A breaking change is a new `.v2` message beside the `.v1`, never an edit to it: consumers still read the old one. The
 generator maps scalars and arrays of scalars; a nested object fails the build by name.
@@ -162,10 +188,10 @@ generator maps scalars and arrays of scalars; a nested object fails the build by
   `CanaryPercentage`, `IApplicationDispatcher`, legacy adapters. All of that exists to route
   traffic between a legacy path and Wolverine during a migration. There is no legacy path here, so
   the legacy adapter would be a stub with nothing behind it.
-- **Any broker other than Azure Service Bus.** No RabbitMQ, SQS or Kafka package.
+- **Any broker other than Azure Service Bus and Event Grid.** No RabbitMQ, SQS or Kafka package.
   `Policies.UseDurableLocalQueues()` keeps messages in-process but still durable, backed by the same
-  outbox tables, which is the local default everywhere. Adding another transport is a registration
-  in `Messaging/ServiceBusTransport.cs`; no handler changes.
+  outbox tables, which is the local default everywhere. Adding another transport is an
+  `ICloudEventTransport` and its line in `Messaging/IntegrationEventsExtensions.cs`; no handler changes.
 - **MassTransit.** v9 is source-available and needs a licence key at run time; v8 is Apache-2.0 but
   end-of-life at the end of 2026. Wolverine's own Azure Service Bus transport covers the same ground
   under MIT, so a second messaging framework would buy nothing.
@@ -195,6 +221,12 @@ at all for `.fisher`. All three listen on the same port, since only one of them 
 
 ```bash
 cd src/template.events && dotnet run       # http://localhost:5090, docs at /api-docs
+```
+
+Outside Development the host creates no tables. `-- schema` does, and exits; the deploy runs it before the service starts:
+
+```bash
+dotnet run --project src/template.events -- schema
 ```
 
 Build with the rest of the workspace from the root: `dotnet build template.slnx`.

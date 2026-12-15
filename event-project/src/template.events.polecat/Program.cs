@@ -2,8 +2,11 @@ using System.Diagnostics;
 using OpenTelemetry.Trace;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
+using JasperFx.Resources;
 using Polecat;
 using template.events.Abstractions;
+using template.events.Endpoints;
+using template.events.Handlers;
 using template.events.Messaging;
 using template.events.Projections;
 using template.events.Storage;
@@ -11,6 +14,10 @@ using Wolverine;
 using Wolverine.Polecat;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Before the service defaults, whose exporters have to run after it: the CloudEvents attributes on the
+// span an integration event is sent under.
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddProcessor(new CloudEventSpanProcessor()));
 
 // Service discovery, resilience, health checks and OpenTelemetry - the same stock Aspire file
 // template.api uses. It is what supplies /health, which the AppHost gates this resource on, and
@@ -39,6 +46,10 @@ builder.Services.AddOpenApi();
 // exists rather than the controller taking IQuerySession directly.
 builder.Services.AddScoped<IWidgetSummaries, WidgetSummaries>();
 
+// The integration events' publisher, its transport (Events:Transport) and their handlers.
+builder.Services.AddIntegrationEvents(builder.Configuration).AddIntegrationEventHandlers();
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(CloudEventDispatcher.ActivitySourceName));
+
 // Injected rather than called statically so the handlers stay pure functions the unit tests can
 // call with a fake clock.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -66,8 +77,8 @@ builder.Services.AddPolecat(options =>
 
         // Schema creation is Development-only, for the same reason template.api gates
         // InitializeDatabaseAsync: a scaffold must not deploy schema changes unreviewed. A real
-        // deployment applies the schema from its pipeline instead.
-        if (!builder.Environment.IsDevelopment())
+        // deployment applies the schema from its pipeline instead, with the `schema` command below.
+        if (!builder.Environment.IsDevelopment() && args is not ["schema"])
         {
             options.AutoCreateSchemaObjects = JasperFx.AutoCreate.None;
         }
@@ -94,6 +105,18 @@ builder.UseWolverine(options =>
 
 var app = builder.Build();
 
+// `-- schema` creates or updates the event store's tables, the outbox's included, and exits. Outside
+// Development nothing here does that at startup, so the deploy pipeline runs it first (deploy.yml).
+if (args is ["schema"])
+{
+    await app.SetupResources();
+    // Polecat makes a document's table the first time the document is read, not with the rest. A second
+    // read model needs a read here too.
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<IWidgetSummaries>().LoadAsync(Guid.NewGuid(), CancellationToken.None);
+    return;
+}
+
 // Not gated on Development, matching template.api: the Swagger UI page below fetches this document
 // from the browser, so gating it would leave the UI rendering an error everywhere else.
 app.MapOpenApi();
@@ -109,6 +132,9 @@ app.UseSwaggerUI(options =>
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Receives integration events over HTTP, under Events:Transport=http only.
+app.MapCloudEvents();
 
 // /health and /alive, used by the AppHost to gate this resource.
 app.MapDefaultEndpoints();

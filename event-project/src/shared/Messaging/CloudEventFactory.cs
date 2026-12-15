@@ -25,9 +25,7 @@ public static class CloudEventFactory
 
     public static CloudEvent Create(object data, EventContext context)
     {
-        var type = CloudEventTypes.All.FirstOrDefault(known => known.ClrType == data.GetType())
-            ?? throw new InvalidOperationException(
-                $"{data.GetType().Name} is not an integration event: events/asyncapi.yaml declares no message for it.");
+        var type = TypeOf(data);
 
         var cloudEvent = new CloudEvent
         {
@@ -50,4 +48,9 @@ public static class CloudEventFactory
 
         return cloudEvent;
     }
+
+    internal static CloudEventType TypeOf(object data) =>
+        CloudEventTypes.All.FirstOrDefault(known => known.ClrType == data.GetType())
+        ?? throw new InvalidOperationException(
+            $"{data.GetType().Name} is not an integration event: events/asyncapi.yaml declares no message for it.");
 }

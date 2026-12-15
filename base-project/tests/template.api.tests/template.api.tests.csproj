@@ -44,4 +44,11 @@
     <Using Include="Shouldly" />
   </ItemGroup>
 
+  <!--#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher) -->
+  <!-- The events slice's API tests, linked in for the same reason as its controller in template.api. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\event-project\tests\template.api.tests\**\*.cs" LinkBase="Events" />
+  </ItemGroup>
+  <!--#endif -->
+
 </Project>

@@ -198,6 +198,41 @@ public sealed class DeployWorkflowTests
         workflow[login..publish].ShouldNotContain("- name: ");
     }
 
+    // The events hosts create no schema outside Development, so on an empty store one dies at startup with
+    // 42P01, relation "event_store.wolverine_nodes" does not exist. Found before the first events deploy, 2026-12-15.
+    [Fact]
+    public void AnEventsDeploy_AppliesTheEventStoresSchema_WhileTheFirewallIsOpen()
+    {
+        var step = Step("apply the event store's schema");
+        Condition("apply the event store's schema").ShouldBe("if: env.EVENTSTORE_SECRET != '' && env.DB_PROVIDER != 'sqlite'");
+        step.ShouldContain("ConnectionStrings__eventstore=\"$conn\" dotnet run --project \"$events_project\" --no-launch-profile -c Release -- schema");
+        Workflow.ShouldContain("echo \"EVENTSTORE_SECRET=$(out eventstore_connection_secret_name)\"");
+        File.ReadAllText(RepoPaths.File("IaC/outputs.tf")).ShouldContain("output \"eventstore_connection_secret_name\"");
+
+        var at = Workflow.IndexOf("- name: apply the event store's schema", StringComparison.Ordinal);
+        at.ShouldBeGreaterThan(Workflow.IndexOf("- name: apply the schema", StringComparison.Ordinal));
+        at.ShouldBeLessThan(Workflow.IndexOf("- name: close the database firewall", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASqliteEventStore_IsSeededOnce_LikeTheApisFile()
+    {
+        var step = Step("seed the SQLite event store if the share has none");
+        Condition("seed the SQLite event store if the share has none").ShouldBe("if: env.EVENTSTORE_SECRET != '' && env.DB_PROVIDER == 'sqlite'");
+        step.ShouldContain("--path eventstore.db --auth-mode key --query exists");
+        step.ShouldContain("-- schema");
+        step.Split("--auth-mode key").Length.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData("template.events")]
+    [InlineData("template.events.polecat")]
+    [InlineData("template.events.fisher")]
+    public void EveryEventsHost_HasTheSchemaCommand(string host)
+    {
+        File.ReadAllText(RepoPaths.File($"event-project/src/{host}/Program.cs")).ShouldContain("if (args is [\"schema\"])");
+    }
+
     // A step's `if:` line.
     private static string Condition(string name) =>
         Step(name).Split('\n').Select(l => l.Trim()).First(l => l.StartsWith("if:", StringComparison.Ordinal));

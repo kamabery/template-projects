@@ -31,6 +31,8 @@
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
     <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
+    <PackageReference Include="CloudNative.CloudEvents.AspNetCore" />
+    <PackageReference Include="Azure.Messaging.EventGrid" />
     <PackageReference Include="Polecat" />
     <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

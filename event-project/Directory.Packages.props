@@ -66,6 +66,13 @@
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <!-- The CloudEvents envelope every integration event travels in, on every transport. -->
     <PackageVersion Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
+    <!-- Reads a CloudEvent off an HTTP request: the consumer endpoint of the http transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.AspNetCore" Version="2.9.0" />
+    <!-- Publishes to the Event Grid topic when Events:Transport is eventgrid. -->
+    <PackageVersion Include="Azure.Messaging.EventGrid" Version="5.0.0" />
+    <!-- For CloudEventSpanProcessor in the unit suite; the services get it through servicedefaults. The same
+         version as OpenTelemetry.Extensions.Hosting in base-project/Directory.Packages.props. -->
+    <PackageVersion Include="OpenTelemetry" Version="1.18.0" />
   </ItemGroup>
 
   <ItemGroup Label="Azure Functions - the widget-completed consumer, template.events.functions">

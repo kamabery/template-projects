@@ -33,6 +33,7 @@ by a test.
 | `AddViteApp`, `AddJavaScriptApp` | Vite dev server | Static Web App with the API as its linked backend | `frontend.react.tf` |
 | `AddAzureFunctionsProject` | Functions host | Function App on Flex Consumption | `functions.tf` |
 | `AddAzureServiceBus`, `AddRabbitMQ` | emulator / broker container | Azure Service Bus | `servicebus.tf` |
+| `Events:Transport=http` (no resource of its own) | the events service's `/integration-events` | Event Grid topic, delivering to the Service Bus queue (`events_transport = "eventgrid"`) | `eventgrid.tf` |
 | `AddKeycloak` | Keycloak container, realm import | Entra External ID (app registration, user flow, seeded QA user) | `auth.entra-external.tf` |
 | `AddAzureStorage`, named `"datastorage"` (dbProvider `none`) | Azurite, the sample's table | an Azure Table the API reads and writes as its identity | `modules/database-none` |
 | `AddAzureStorage`, named `"flagstorage"` (any other is a gap) | Azurite, a `flags` table | the shared Azure Table of feature flags (`var.flags_table`), read-only to the API; unset, the API serves `flags.json`'s defaults | `flags.tf` |

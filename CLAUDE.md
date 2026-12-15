@@ -211,7 +211,8 @@ event-project/
                                specific to an event store: Domain/ (the aggregate, its events and
                                commands, and WidgetDecisions - the decision logic every host shares),
                                Contracts/ (generated from events/asyncapi.yaml),
-                               Messaging/ServiceBusTransport.cs (the Events:Transport switch),
+                               Messaging/ (the CloudEvents envelope and the Events:Transport switch),
+                               Endpoints/CloudEventsEndpoint.cs (the http transport's receiver),
                                Projections/WidgetSummary.cs, Controllers/,
                                Abstractions/IWidgetSummaries.cs. See its README.md
   src/template.events/         Marten  / PostgreSQL         host
@@ -740,6 +741,13 @@ with `AZURE_CLIENT_ID` for `DefaultAzureCredential`) and the emulator when it is
 On the `sqlite` branch it is the only thing that brings Docker in, which is why it is opt-in there.
 Deployed, `events_transport` defaults to `azureservicebus`.
 
+Two more transports publish through `IIntegrationEventPublisher` instead of Wolverine's Service Bus sender, with
+`IntegrationEventForwarder` between the outbox and it, so a failed send is retried from the outbox. `http` POSTs the
+CloudEvent to `Events:Endpoint`, which the AppHost points at the events service's own `/integration-events`: the
+binding Event Grid uses, with no container and no Docker. `eventgrid` publishes to the topic in `IaC/eventgrid.tf`,
+whose subscription delivers to the same `widget-completed` queue, so the Function does not change.
+`IIntegrationEventPublisher` is also how a handler publishes the next event, in either host.
+
 **Why a Function, not a Wolverine listener in a container app.** The two halves want opposite
 scaling. The events service holds a projection daemon and an outbox, so it never drops below one
 replica, and on SQLite it is pinned to exactly one. The consumer should follow the queue. Flex
@@ -837,7 +845,7 @@ part a future session needs before editing anything.
 
 **One `.tf` file per add-on, and no markers.** Terraform loads every `*.tf` in a directory, so an
 add-on contributes by dropping a file in — `frontend.react.tf`, `frontend.blazor-web.tf`,
-`containerapp.events.tf`, `servicebus.tf`, `functions.tf`. This is the one place `dotnet new`'s inability to merge
+`containerapp.events.tf`, `servicebus.tf`, `eventgrid.tf`, `functions.tf`. This is the one place `dotnet new`'s inability to merge
 costs nothing, which is why there is no `<<addon-iac>>` marker and why the wiring files have almost
 nothing to say about it. `stage.ps1` distributes the subsets.
 

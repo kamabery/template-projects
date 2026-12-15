@@ -35,6 +35,7 @@
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" />
     <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
+    <PackageReference Include="Azure.Messaging.EventGrid" />
     <!-- For [MessageIdentity] on the linked contract, and nothing else: this project never starts
          a Wolverine runtime. The test suite references it for the same reason. -->
     <PackageReference Include="WolverineFx" />

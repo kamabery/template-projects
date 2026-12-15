@@ -107,3 +107,102 @@ run "the_events_app_probes_alive" {
     error_message = "The events app's probes must hit /alive: /health includes the database, and /openapi/v1.json is traced."
   }
 }
+
+# azurerm's own storage account cannot create or refresh a keyless one (modules/database-none), so this
+# one is the Azure Verified Module too, and everything that names the account reads it from there.
+run "the_functions_storage_account_is_keyless" {
+  command = plan
+
+  # The account's name ends in it, and it is otherwise unknown until an apply.
+  override_resource {
+    target          = random_string.suffix
+    override_during = plan
+    values          = { result = "abc123" }
+  }
+
+  assert {
+    condition     = nonsensitive(module.functions_storage.resource.body.properties.allowSharedKeyAccess) == false
+    error_message = "The Functions host and its package are read with the managed identity: no shared key."
+  }
+  assert {
+    condition     = azurerm_function_app_flex_consumption.consumer.app_settings["AzureWebJobsStorage__accountName"] == module.functions_storage.name
+    error_message = "The Functions host's own storage must be the module's account."
+  }
+}
+
+run "events_go_to_service_bus_and_no_topic_is_made_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.eventgrid) == 0
+    error_message = "An Event Grid topic is made only when events_transport asks for one."
+  }
+  assert {
+    condition     = one([for env in azurerm_container_app.events[0].template[0].container[0].env : env.value if env.name == "Events__Transport"]) == "azureservicebus"
+    error_message = "The deployed default is Service Bus."
+  }
+  assert {
+    condition     = azurerm_function_app_flex_consumption.consumer.app_settings["Events__Transport"] == "azureservicebus"
+    error_message = "The Function publishes over the transport the events service does."
+  }
+  assert {
+    condition     = length([for env in azurerm_container_app.events[0].template[0].container[0].env : env if env.name == "Events__Endpoint"]) == 0
+    error_message = "Service Bus has no Events:Endpoint."
+  }
+}
+
+run "event_grid_delivers_to_the_queue_the_function_reads" {
+  command = plan
+
+  variables {
+    events_transport = "eventgrid"
+  }
+
+  override_resource {
+    target          = azurerm_servicebus_queue.order_approved
+    override_during = plan
+    values          = { id = "/subscriptions/s/resourceGroups/r/providers/Microsoft.ServiceBus/namespaces/n/queues/widget-completed" }
+  }
+  override_resource {
+    target          = azurerm_user_assigned_identity.app
+    override_during = plan
+    values = {
+      id           = "/subscriptions/s/resourceGroups/r/providers/Microsoft.ManagedIdentity/userAssignedIdentities/app"
+      principal_id = "00000000-0000-0000-0000-000000000004"
+      client_id    = "00000000-0000-0000-0000-000000000005"
+    }
+  }
+
+  assert {
+    condition     = length(module.eventgrid) == 1 && length(module.eventgrid[0].event_subscription_names) == 1
+    error_message = "One topic per environment, with one subscription."
+  }
+  assert {
+    condition     = local.eventgrid_topic.input_schema == "CloudEventSchemaV1_0"
+    error_message = "The topic takes CloudEvents as they are."
+  }
+  assert {
+    condition     = local.eventgrid_topic.subscription.event_delivery_schema == "CloudEventSchemaV1_0" && local.eventgrid_topic.subscription.filter.included_event_types == ["widget.completed.v1"]
+    error_message = "The subscription delivers widget.completed.v1, still as a CloudEvent."
+  }
+  assert {
+    condition     = local.eventgrid_topic.subscription.delivery_with_resource_identity.destination.service_bus_queue.resource_id == azurerm_servicebus_queue.order_approved.id
+    error_message = "Event Grid delivers to the queue the Function already reads."
+  }
+  assert {
+    condition     = local.eventgrid_topic.subscription.dead_letter_with_resource_identity.dead_letter_destination.storage_blob.blob_container_name == "eventgrid-dead-letter"
+    error_message = "An event that cannot be delivered is kept."
+  }
+  assert {
+    condition     = local.eventgrid_topic.sender.role_definition_id_or_name == "EventGrid Data Sender" && local.eventgrid_topic.sender.principal_id == azurerm_user_assigned_identity.app.principal_id
+    error_message = "The app identity publishes; the topic has no access key."
+  }
+  assert {
+    condition     = length([for env in azurerm_container_app.events[0].template[0].container[0].env : env if env.name == "Events__Endpoint"]) == 1
+    error_message = "The events service needs the topic's address."
+  }
+  assert {
+    condition     = azurerm_function_app_flex_consumption.consumer.app_settings["AZURE_CLIENT_ID"] == azurerm_user_assigned_identity.app.client_id
+    error_message = "A Function that publishes signs in as the app identity."
+  }
+}

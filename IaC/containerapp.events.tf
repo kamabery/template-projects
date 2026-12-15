@@ -1,11 +1,11 @@
 variable "events_transport" {
-  description = "How the events service publishes its integration event. \"azureservicebus\", the default, publishes to the queue in servicebus.tf, where the Function in functions.tf consumes it. \"local\" keeps it in-process on Wolverine's durable local queues, backed by the event store's own outbox tables, and leaves the Function idle."
+  description = "How the events service publishes its integration event. \"azureservicebus\", the default, publishes to the queue in servicebus.tf, where the Function in functions.tf consumes it. \"eventgrid\" publishes to the topic in eventgrid.tf, which delivers to that same queue. \"local\" keeps it in-process on Wolverine's durable local queues, backed by the event store's own outbox tables, and leaves the Function idle."
   type        = string
   default     = "azureservicebus"
 
   validation {
-    condition     = contains(["local", "azureservicebus"], var.events_transport)
-    error_message = "events_transport must be \"local\" or \"azureservicebus\"."
+    condition     = contains(["local", "azureservicebus", "eventgrid"], var.events_transport)
+    error_message = "events_transport must be \"local\", \"azureservicebus\" or \"eventgrid\"."
   }
 }
 
@@ -89,9 +89,14 @@ resource "azurerm_container_app" "events" {
         secret_name = "eventstore-connection"
       }
 
-      env {
-        name  = "Events__Transport"
-        value = var.events_transport
+      # Events__Transport, and Events__Endpoint when there is a topic (eventgrid.tf).
+      dynamic "env" {
+        for_each = local.events_publisher_settings
+
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       # Read by src/shared/Messaging/ServiceBusTransport.cs: set means the real namespace, unset means

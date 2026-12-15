@@ -342,6 +342,16 @@ if (events is not null)
     // Database__Provider is forwarded to the API above.
     events.WithEnvironment("Events__Transport", eventsTransport);
 
+    // How the API reaches this service, under the same name a deployment gives it (containerapp.api.tf).
+    api.WithEnvironment("Services__events", events.GetEndpoint("http"));
+
+    if (eventsTransport.Equals("http", StringComparison.OrdinalIgnoreCase))
+    {
+        // No broker: the service posts each event to its own receiver, over the CloudEvents HTTP binding.
+        // The local stand-in for Event Grid, which has no emulator.
+        events.WithEnvironment("Events__Endpoint", $"{events.GetEndpoint("http")}/integration-events");
+    }
+
     if (eventsTransport.Equals("azureservicebus", StringComparison.OrdinalIgnoreCase))
     {
         // The emulator, so this runs with no Azure subscription. It is not free: the image requires
@@ -355,6 +365,22 @@ if (events is not null)
 
         serviceBus.AddServiceBusQueue("widget-completed");
 
+        // Held until its SQL Server can be signed in to. On a cold start that server takes connections
+        // while it is still upgrading its own databases, and refuses sa until it has finished; the
+        // emulator gives up before then, and exits.
+        var serviceBusSql = builder.Resources.Single(resource => resource.Name == "servicebus-mssql");
+        serviceBus.OnBeforeResourceStarted(async (_, starting, cancellationToken) =>
+        {
+            var logs = (ResourceLoggerService)starting.Services.GetService(typeof(ResourceLoggerService))!;
+            await foreach (var lines in logs.WatchAsync(serviceBusSql).WithCancellation(cancellationToken))
+            {
+                if (lines.Any(line => line.Content.Contains("Recovery is complete")))
+                {
+                    break;
+                }
+            }
+        });
+
         events.WithReference(serviceBus).WaitFor(serviceBus);
 
         // The queue's only consumer under this transport - the events service publishes and does not
@@ -363,6 +389,7 @@ if (events is not null)
         // is the trigger's Connection name, which is how the emulator's connection reaches it.
         builder.AddAzureFunctionsProject("functions",
                                          "../event-project/src/template.events.functions/template.events.functions.csproj")
+            .WithEnvironment("Events__Transport", eventsTransport)
             .WithReference(serviceBus)
             .WaitFor(serviceBus);
     }

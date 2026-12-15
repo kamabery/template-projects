@@ -69,17 +69,4 @@ public class CloudEventDispatcherTests
 
         await new CloudEventDispatcher(services).DispatchAsync(body, CancellationToken.None);
     }
-
-    private sealed class RecordingHandler : ICloudEventHandler<WidgetCompletedV1>
-    {
-        public WidgetCompletedV1? Data { get; private set; }
-        public EventContext? Context { get; private set; }
-        public Activity? Span { get; private set; }
-
-        public Task HandleAsync(WidgetCompletedV1 data, EventContext context, CancellationToken cancellationToken)
-        {
-            (Data, Context, Span) = (data, context, Activity.Current);
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -9,7 +9,7 @@ using template.events.Contracts;
 namespace template.events.Messaging;
 
 /// <summary>
-/// Reads a structured-mode CloudEvent and hands its payload to the <see cref="ICloudEventHandler{T}"/>
+/// Reads a CloudEvent and hands its payload to the <see cref="ICloudEventHandler{T}"/>
 /// for its type, inside a consumer span that continues the producer's trace.
 /// </summary>
 /// <remarks>
@@ -21,15 +21,16 @@ public sealed class CloudEventDispatcher(IServiceProvider services)
 {
     public const string ActivitySourceName = "template.events.CloudEvents";
 
-    private static readonly ActivitySource Source = new(ActivitySourceName);
+    internal static readonly ActivitySource Source = new(ActivitySourceName);
 
     private static readonly MethodInfo HandleMethod =
         typeof(CloudEventDispatcher).GetMethod(nameof(HandleAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-    public async Task DispatchAsync(ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
-    {
-        var cloudEvent = Read(body);
+    public Task DispatchAsync(ReadOnlyMemory<byte> body, CancellationToken cancellationToken) =>
+        DispatchAsync(Read(body), cancellationToken);
 
+    public async Task DispatchAsync(CloudEvent cloudEvent, CancellationToken cancellationToken)
+    {
         var type = CloudEventTypes.All.FirstOrDefault(known => known.Type == cloudEvent.Type)
             ?? throw new InvalidCloudEventException($"The event type '{cloudEvent.Type}' is not one this service knows.");
 

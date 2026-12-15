@@ -460,20 +460,22 @@ Edit-StagedFile -Path (Join-Path $base '.aspire/apphost.cs') -Pairs @(
 
 # React, Blazor and events are separate templates; their regions can never be true here.
 $falseForBase = @('includeReact', 'includeBlazorWeb', 'includeMaui', 'includeEventsMarten', 'includeEventsPolecat', 'includeEventsFisher', 'includeAuth')
-# The AppHost suite's csproj links the events tests in this workspace only; left in, the region's
-# undefined symbols make dotnet new throw on the file.
+# The API's, its suite's and the AppHost suite's csproj link the events slice's files in this
+# workspace only; left in, the region's undefined symbols make dotnet new throw on the file.
 foreach ($rel in @('template.slnx', '.aspire/apphost.cs', '.aspire/appsettings.json',
+                   'src/template.api/template.api.csproj', 'tests/template.api.tests/template.api.tests.csproj',
                    'tests/template.apphost.tests/template.apphost.tests.csproj')) {
     Remove-FalseRegions -Path (Join-Path $base $rel) -FalseSymbols $falseForBase
 }
 
-# The Terraform configuration, minus the five files the add-ons own. Nothing rewrites paths here:
+# The Terraform configuration, minus the files the add-ons own. Nothing rewrites paths here:
 # every path inside IaC/ is already relative to the scaffold root.
 $n += Copy-Tree -From (Join-Path $RepoRoot 'IaC') -To (Join-Path $base 'IaC') -ExcludePrefixes @(
     'frontend.react.tf',
     'frontend.blazor-web.tf',
     'containerapp.events.tf',
     'servicebus.tf',
+    'eventgrid.tf',
     'functions.tf',
     'auth.entra-external.tf',
     'auth.redirects.react.tf',
@@ -564,10 +566,11 @@ $n += Copy-Tree -From (Join-Path $eventProject 'tests/template.events.tests') `
 foreach ($folder in @('events', 'tools')) {
     $n += Copy-Tree -From (Join-Path $eventProject $folder) -To (Join-Path $events $folder)
 }
-# Not a project: the events slice's AppHost tests land in the base's AppHost suite folder, whose
-# default glob compiles them (specs/events-telemetry.md).
-$n += Copy-Tree -From (Join-Path $eventProject 'tests/template.apphost.tests') `
-                -To (Join-Path $events 'tests/template.apphost.tests')
+# Not projects: the slice's AppHost tests, and its forwarder in the API with that one's tests, land in
+# the base's own folders, whose default globs compile them (specs/events-telemetry.md).
+foreach ($folder in @('src/template.api', 'tests/template.api.tests', 'tests/template.apphost.tests')) {
+    $n += Copy-Tree -From (Join-Path $eventProject $folder) -To (Join-Path $events $folder)
+}
 
 # The one path the flattening invalidates, in each host that carries it. The shared domain project
 # has no reference to base-project/, so it is deliberately absent from this list.
@@ -580,7 +583,7 @@ foreach ($project in @('template.events', 'template.events.polecat', 'template.e
 
 # All three ship on every event store: every host publishes to Service Bus once deployed, and the
 # Function that consumes it is store-agnostic.
-Copy-IacFiles -Root $events -Files @('containerapp.events.tf', 'servicebus.tf', 'functions.tf', 'tests/platform.events.tftest.hcl')
+Copy-IacFiles -Root $events -Files @('containerapp.events.tf', 'servicebus.tf', 'eventgrid.tf', 'functions.tf', 'tests/platform.events.tftest.hcl')
 Assert-TerraformSubstitutionSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf')
 Assert-ResourceTokenSafe -Root $events -CopyOnly @('IaC/containerapp.events.tf')
 
