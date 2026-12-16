@@ -30,32 +30,40 @@ variable "functions_instance_memory_mb" {
 }
 
 # Holds the deployment package, and is the Functions host's own storage (AzureWebJobsStorage). Both
-# are reached with the managed identity, so shared keys are switched off.
-resource "azurerm_storage_account" "functions" {
-  name                = substr("stfn${local.short_name}${var.environment}${local.suffix}", 0, 24)
-  resource_group_name = azurerm_resource_group.main.name
-  location            = azurerm_resource_group.main.location
+# are reached with the managed identity, so shared keys are switched off - which is why it is the Azure
+# Verified Module: azurerm's own storage account reads the file service on every refresh, and a keyless
+# account answers that with 404 (modules/database-none).
+module "functions_storage" {
+  source  = "Azure/avm-res-storage-storageaccount/azurerm"
+  version = "0.11.0"
 
-  account_tier                    = "Standard"
-  account_replication_type        = "LRS"
-  min_tls_version                 = "TLS1_2"
-  shared_access_key_enabled       = false
-  allow_nested_items_to_be_public = false
+  name      = substr("stfn${local.short_name}${var.environment}${local.suffix}", 0, 24)
+  location  = azurerm_resource_group.main.location
+  parent_id = azurerm_resource_group.main.id
 
-  tags = local.tags
-}
+  account_replication_type  = "LRS"
+  shared_access_key_enabled = false
+  min_tls_version           = "TLS1_2"
 
-resource "azurerm_storage_container" "functions_deployment" {
-  name                  = "deployment"
-  storage_account_id    = azurerm_storage_account.functions.id
-  container_access_type = "private"
+  # Public with no firewall, like every other store here (README.md, "Network").
+  public_network_access_enabled = true
+  network_rules                 = null
+
+  # The second one is Event Grid's (eventgrid.tf). It costs nothing while it is empty.
+  containers = {
+    deployment            = { name = "deployment" }
+    eventgrid_dead_letter = { name = "eventgrid-dead-letter" }
+  }
+
+  enable_telemetry = false
+  tags             = local.tags
 }
 
 # Data Owner because the Functions host keeps leases and keys in blobs as well as reading the
 # deployment package. The Service Bus side needs nothing new: the same identity already holds Data
 # Owner on the namespace, from servicebus.tf.
 resource "azurerm_role_assignment" "functions_storage_blob_owner" {
-  scope                = azurerm_storage_account.functions.id
+  scope                = module.functions_storage.resource_id
   role_definition_name = "Storage Blob Data Owner"
   principal_id         = azurerm_user_assigned_identity.app.principal_id
 }
@@ -82,7 +90,7 @@ resource "azurerm_function_app_flex_consumption" "consumer" {
   instance_memory_in_mb  = var.functions_instance_memory_mb
 
   storage_container_type            = "blobContainer"
-  storage_container_endpoint        = "${azurerm_storage_account.functions.primary_blob_endpoint}${azurerm_storage_container.functions_deployment.name}"
+  storage_container_endpoint        = "https://${module.functions_storage.fqdn["blob"]}/deployment"
   storage_authentication_type       = "UserAssignedIdentity"
   storage_user_assigned_identity_id = azurerm_user_assigned_identity.app.id
 
@@ -95,7 +103,11 @@ resource "azurerm_function_app_flex_consumption" "consumer" {
     application_insights_connection_string = azurerm_application_insights.main.connection_string
   }
 
-  app_settings = {
+  # What it needs to publish an event of its own comes first; the rest is what it needs to run.
+  app_settings = merge(local.events_publisher_settings, {
+    # Which identity DefaultAzureCredential signs in as.
+    "AZURE_CLIENT_ID" = azurerm_user_assigned_identity.app.client_id
+
     # The identity-based form of the trigger's "servicebus" connection - the name is the trigger's
     # Connection property and the AppHost's resource name. No connection string exists.
     "servicebus__fullyQualifiedNamespace" = "${azurerm_servicebus_namespace.main.name}.servicebus.windows.net"
@@ -103,10 +115,13 @@ resource "azurerm_function_app_flex_consumption" "consumer" {
     "servicebus__clientId"                = azurerm_user_assigned_identity.app.client_id
 
     # The host's own storage, by identity for the same reason.
-    "AzureWebJobsStorage__accountName" = azurerm_storage_account.functions.name
+    # The bare setting is blanked because azurerm otherwise adds one holding an account key. The host prefers that one to
+    # these three, and a keyless account refuses it (403): the host never starts listening to the queue.
+    "AzureWebJobsStorage"              = ""
+    "AzureWebJobsStorage__accountName" = module.functions_storage.name
     "AzureWebJobsStorage__credential"  = "managedidentity"
     "AzureWebJobsStorage__clientId"    = azurerm_user_assigned_identity.app.client_id
-  }
+  })
 
   # The identity must be able to read the package container before the first instance starts.
   depends_on = [azurerm_role_assignment.functions_storage_blob_owner]

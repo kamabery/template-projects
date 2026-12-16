@@ -33,9 +33,19 @@ package file rather than carrying one of its own. Add this `ItemGroup`:
     <!-- DefaultAzureCredential, for the deployed namespace: it picks up the container app's
          managed identity through AZURE_CLIENT_ID, so no connection string exists. -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <!-- The CloudEvents envelope every integration event travels in, on every transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
+    <!-- Reads a CloudEvent off an HTTP request: the consumer endpoint of the http transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.AspNetCore" Version="2.9.0" />
+    <!-- Publishes to the Event Grid topic when Events:Transport is eventgrid. -->
+    <PackageVersion Include="Azure.Messaging.EventGrid" Version="5.0.0" />
     <!-- Marten arrives transitively via WolverineFx.Marten; pinned explicitly anyway so the event
          store's version is visible here rather than inferred from a dependency graph. -->
     <PackageVersion Include="Marten" Version="9.30.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
+    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
   <ItemGroup Label="Azure Functions - the widget-completed consumer">
@@ -96,7 +106,8 @@ which uses Wolverine's durable local queues — backed by the same Postgres outb
 whole outbox path is exercised with no broker. Setting it to `azureservicebus` starts the Azure
 Service Bus emulator and the Functions consumer instead, which is the shape a deployment runs.
 Override either for one run with `$env:Events__Enabled = "true"` and
-`$env:Events__Transport = "azureservicebus"`.
+`$env:Events__Transport = "azureservicebus"`. `http` starts nothing extra: the service
+POSTs each event to its own `/integration-events`, the binding Event Grid uses.
 
 `Transport` is written **before** `Enabled` on purpose, so that removing it leaves valid JSON.
 
@@ -148,20 +159,43 @@ if (eventsEnabled && databaseProvider.Equals("postgres", StringComparison.Ordina
     // Database__Provider is forwarded to the API above.
     events.WithEnvironment("Events__Transport", eventsTransport);
 
+    // How the API reaches this service, under the same name a deployment gives it (containerapp.api.tf).
+    api.WithEnvironment("Services__events", events.GetEndpoint("http"));
+
+    if (eventsTransport.Equals("http", StringComparison.OrdinalIgnoreCase))
+    {
+        // No broker: the service posts each event to its own receiver, over the CloudEvents HTTP binding.
+        // The local stand-in for Event Grid, which has no emulator.
+        events.WithEnvironment("Events__Endpoint", $"{events.GetEndpoint("http")}/integration-events");
+    }
+
     if (eventsTransport.Equals("azureservicebus", StringComparison.OrdinalIgnoreCase))
     {
         // The emulator, so this runs with no Azure subscription. It is not free: the image requires
         // accepting a EULA and starts its own companion SQL Server, which is why this is opt-in.
         //
-        // The AMQP port is pinned because Wolverine's UseAzureServiceBusEmulator() addresses the
-        // emulator at its well-known ports rather than through service discovery. It also needs the
-        // management endpoint on 5300; if that turns out not to be reachable, drop AutoProvision()
-        // in src/shared/Messaging/ServiceBusTransport.cs and rely on the queue declared just below,
-        // which Aspire writes into the emulator's own configuration.
+        // Whatever ports it gets: the events service connects with the connection string referenced
+        // below, and the queue is declared here, so nothing needs the management port.
         var serviceBus = builder.AddAzureServiceBus("servicebus")
-            .RunAsEmulator(emulator => emulator.WithHostPort(5672));
+            .RunAsEmulator();
 
         serviceBus.AddServiceBusQueue("widget-completed");
+
+        // Held until its SQL Server can be signed in to. On a cold start that server takes connections
+        // while it is still upgrading its own databases, and refuses sa until it has finished; the
+        // emulator gives up before then, and exits.
+        var serviceBusSql = builder.Resources.Single(resource => resource.Name == "servicebus-mssql");
+        serviceBus.OnBeforeResourceStarted(async (_, starting, cancellationToken) =>
+        {
+            var logs = (ResourceLoggerService)starting.Services.GetService(typeof(ResourceLoggerService))!;
+            await foreach (var lines in logs.WatchAsync(serviceBusSql).WithCancellation(cancellationToken))
+            {
+                if (lines.Any(line => line.Content.Contains("Recovery is complete")))
+                {
+                    break;
+                }
+            }
+        });
 
         events.WithReference(serviceBus).WaitFor(serviceBus);
 
@@ -171,6 +205,7 @@ if (eventsEnabled && databaseProvider.Equals("postgres", StringComparison.Ordina
         // is the trigger's Connection name, which is how the emulator's connection reaches it.
         builder.AddAzureFunctionsProject("functions",
                                          "../src/template.events.functions/template.events.functions.csproj")
+            .WithEnvironment("Events__Transport", eventsTransport)
             .WithReference(serviceBus)
             .WaitFor(serviceBus);
     }
@@ -195,7 +230,7 @@ switch are compiled.
 
 ## 6. `IaC/` — one setting
 
-`IaC/containerapp.events.tf`, `IaC/servicebus.tf` and `IaC/functions.tf` were added by this add-on
+`IaC/containerapp.events.tf`, `servicebus.tf`, `eventgrid.tf` and `functions.tf` were added by this add-on
 and Terraform loads them automatically. One thing does have to be set by hand:
 
 ```hcl manual
@@ -221,6 +256,13 @@ storage account and the namespace with the same managed identity, so no connecti
 Flex Consumption is not offered in every region; check `az functionapp list-flexconsumption-locations`
 if the service plan fails to create.
 
+`events_transport = "eventgrid"` in the same file publishes to an Event Grid topic instead
+(`IaC/eventgrid.tf`), which delivers to that same queue, so the Function does not change.
+
+The event store's tables are made by the deploy, before the service starts: the host's own `schema`
+command (`dotnet run --project src/<events host> -- schema`), since nothing does it at startup outside
+Development.
+
 ---
 
 ## Verify
@@ -233,11 +275,14 @@ $env:Events__Enabled = "true"; aspire run        # events-pg and events should a
 # and the Service Bus path, which adds the emulator's two containers, Azurite and the Function.
 # Needs Azure Functions Core Tools (func) on PATH.
 $env:Events__Enabled = "true"; $env:Events__Transport = "azureservicebus"; aspire run
+
+# or both paths as one trace, with no hand: A_complete_through_the_API_and_its_consumer_are_one_trace
+$env:Events__Transport = "azureservicebus"; dotnet test tests/template.apphost.tests
 ```
 
 Then exercise the slice — `POST /widgets`, `POST /widgets/{id}/complete`, `GET /widgets/{id}`. The GET
 returns 404 or the old status for a moment: that is the async projection, not a bug. On the Service
-Bus run, the `functions` resource should log `widget-completed-v1 received`, and the trace should
+Bus run, the `functions` resource should log `widget.completed.v1 received`, and the trace should
 show the hop through the emulator.
 
 ## Notes for the generated docs
@@ -257,20 +302,25 @@ show the hop through the emulator.
   via the `Apply` methods, which is what `FetchForWriting<Widget>` — the call `[AggregateHandler]`
   generates — uses. `WidgetSummary` is the registered one, and it is read-side only.
 - **Domain events are not integration contracts.** `WidgetCompleted` stays inside the aggregate
-  boundary; `WidgetCompletedV1` is the versioned public fact, carries a stable wire name via
+  boundary; `WidgetCompletedV1` is the versioned public fact, generated at build from
+  `events/asyncapi.yaml` (never edited by hand), carries a stable wire name via
   `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Approve`. A breaking change means
   a new type, not an edited one.
 - **`WolverineFx.RuntimeCompilation` is load-bearing and unreferenced by name.** Wolverine 6 removed
   the Roslyn compiler from the core package, and the default `TypeLoadMode.Dynamic` compiles handler
   glue at startup, so without that reference the service throws at run time — after `dotnet build`
   and `dotnet test` have both passed. Do not prune it.
-- **Two transports, one handler.** Under `local`, `WidgetCompletedV1Handler` runs in-process on
-  Wolverine's durable local queues. Under `azureservicebus`, the events service only publishes, and
-  the Function in `src/<Name>.events.functions` calls the same handler class. The transport is
-  chosen in `src/shared/Messaging/ServiceBusTransport.cs`.
+- **One handler, whatever the transport.** Under `local`, `WidgetCompletedV1Handler` runs in-process on
+  Wolverine's durable local queues. Under `http` it runs behind the service's own `/integration-events`. Under
+  `azureservicebus` and `eventgrid` the events service only publishes, and the Function in
+  `src/<Name>.events.functions` calls the same class. A new handler is one line in
+  `src/shared/Handlers/IntegrationEventHandlers.cs`, and the transport is chosen in
+  `src/shared/Messaging/ServiceBusTransport.cs` and `IntegrationEventsExtensions.cs`.
+- **Publish the next event through `IIntegrationEventPublisher`.** Its id is derived from the event being handled, so
+  a redelivery publishes the same id again and a consumer can drop the duplicate.
 - **The events service must not listen on `widget-completed`.** The Function is the queue's only
   consumer. A Wolverine listener would compete with it for messages, so each would quietly see about
   half of them. `ServiceBusTransportTests` fails if one is added.
 - **Service Bus delivers at least once.** A throw in the Function abandons the message, and it is
   redelivered up to the queue's max delivery count before it goes to the dead-letter queue. A handler
-  that does real work has to be idempotent on `MessageId`.
+  that does real work has to be idempotent on the event's id.

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:schema:template.events:widget.completed.v1",
+  "title": "A widget was completed",
+  "type": "object",
+  "required": ["widgetId", "name", "quantity"],
+  "properties": {
+    "widgetId": { "type": "string", "format": "uuid" },
+    "name": { "type": "string" },
+    "quantity": { "type": "integer" }
+  }
+}

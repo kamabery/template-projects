@@ -35,7 +35,7 @@ That keeps the routes, the status codes and the eventual-consistency behaviour i
 
 Here: the aggregate and its invariant, the events and commands, the decision logic every host's
 handlers wrap, the versioned contract, the read model, the integration-event consumer, the
-controller, and the one abstraction it needs.
+publisher and its transports, the controllers, and the one abstraction they need.
 
 Not here: anything that names an event store. `Program.cs`, both command handlers, the projection
 type and the `IWidgetSummaries` implementation live in each host, because each of them spells a

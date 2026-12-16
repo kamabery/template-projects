@@ -13,11 +13,24 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
+  <!-- For the CloudEvents endpoint, which one suite serves in-process. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="WolverineFx" />
+    <!-- Wolverine compiles at host start, and one transport test starts a host. -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
     <!-- For src/shared/Messaging, which names a transport but no event store. -->
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
+    <PackageReference Include="CloudNative.CloudEvents.AspNetCore" />
+    <PackageReference Include="Azure.Messaging.EventGrid" />
+    <PackageReference Include="OpenTelemetry" />
+    <!-- For the linked contract generator. -->
+    <PackageReference Include="YamlDotNet" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="Shouldly" />
@@ -37,15 +50,26 @@
     <!-- The store-free half of src/shared/, linked rather than referenced - deliberately NOT one
          of the three event-store hosts. Everything worth unit testing is in here, and referencing a
          host would tie this suite to one store while leaving the other two uncovered. Domain/,
-         Contracts/ and Messaging/ are the subset that names no ASP.NET or event-store type. -->
+         Contracts/, Messaging/ and Endpoints/ are the subset that names no event-store type. -->
     <Compile Include="..\..\src\shared\Domain\**\*.cs" LinkBase="Shared\Domain" />
     <Compile Include="..\..\src\shared\Contracts\**\*.cs" LinkBase="Shared\Contracts" />
     <Compile Include="..\..\src\shared\Messaging\**\*.cs" LinkBase="Shared\Messaging" />
+    <Compile Include="..\..\src\shared\Endpoints\**\*.cs" LinkBase="Shared\Endpoints" />
+    <!-- The build-time contract generator, without its entry point. -->
+    <Compile Include="..\..\tools\template.events.contractgen\**\*.cs"
+             Exclude="..\..\tools\template.events.contractgen\Program.cs;..\..\tools\template.events.contractgen\obj\**;..\..\tools\template.events.contractgen\bin\**"
+             LinkBase="Tools\Contractgen" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Shouldly" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\events\asyncapi.yaml" Link="asyncapi.yaml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="..\..\src\shared\Contracts\Contracts.targets" />
 
 </Project>

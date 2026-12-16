@@ -1,9 +1,13 @@
 using System.Diagnostics;
 using JasperFx.Events.Daemon;
 using JasperFx.Events.Projections;
+using JasperFx.Resources;
 using Marten;
 using Npgsql;
+using OpenTelemetry.Trace;
 using template.events.Abstractions;
+using template.events.Endpoints;
+using template.events.Handlers;
 using template.events.Messaging;
 using template.events.Projections;
 using template.events.Storage;
@@ -11,6 +15,10 @@ using Wolverine;
 using Wolverine.Marten;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Before the service defaults, whose exporters have to run after it: the CloudEvents attributes on the
+// span an integration event is sent under.
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddProcessor(new CloudEventSpanProcessor()));
 
 // Service discovery, resilience, health checks and OpenTelemetry - the same stock Aspire file
 // template.api uses. It is what supplies /health, which the AppHost gates this resource on, and
@@ -32,6 +40,10 @@ builder.Services.AddOpenApi();
 // The one store-specific thing the shared controller needs. See IWidgetSummaries for why this seam
 // exists rather than the controller taking IQuerySession directly.
 builder.Services.AddScoped<IWidgetSummaries, WidgetSummaries>();
+
+// The integration events' publisher, its transport (Events:Transport) and their handlers.
+builder.Services.AddIntegrationEvents(builder.Configuration).AddIntegrationEventHandlers();
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(CloudEventDispatcher.ActivitySourceName));
 
 // Injected rather than called statically so the handlers stay pure functions the unit tests can
 // call with a fake clock.
@@ -97,6 +109,14 @@ builder.UseWolverine(options =>
 
 var app = builder.Build();
 
+// `-- schema` creates or updates the event store's tables, the outbox's included, and exits. Outside
+// Development nothing here does that at startup, so the deploy pipeline runs it first (deploy.yml).
+if (args is ["schema"])
+{
+    await app.SetupResources();
+    return;
+}
+
 // Not gated on Development, matching template.api: the Swagger UI page below fetches this document
 // from the browser, so gating it would leave the UI rendering an error everywhere else.
 app.MapOpenApi();
@@ -112,6 +132,9 @@ app.UseSwaggerUI(options =>
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Receives integration events over HTTP, under Events:Transport=http only.
+app.MapCloudEvents();
 
 // /health and /alive, used by the AppHost to gate this resource.
 app.MapDefaultEndpoints();

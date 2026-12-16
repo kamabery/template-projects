@@ -15,6 +15,9 @@ WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props nuget.config ./
 COPY src/ src/
+# The contracts are generated at build, from events/ by the generator in tools/.
+COPY events/ events/
+COPY tools/ tools/
 
 RUN dotnet restore src/template.events/template.events.csproj
 RUN dotnet publish src/template.events/template.events.csproj       --configuration Release       --no-restore       --output /app

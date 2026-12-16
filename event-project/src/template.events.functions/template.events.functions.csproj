@@ -34,6 +34,8 @@
     <PackageReference Include="Microsoft.Azure.Functions.Worker" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Sdk" />
     <PackageReference Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" />
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
+    <PackageReference Include="Azure.Messaging.EventGrid" />
     <!-- For [MessageIdentity] on the linked contract, and nothing else: this project never starts
          a Wolverine runtime. The test suite references it for the same reason. -->
     <PackageReference Include="WolverineFx" />
@@ -42,6 +44,9 @@
   <ItemGroup>
     <Compile Include="..\shared\Contracts\**\*.cs" LinkBase="Shared\Contracts" />
     <Compile Include="..\shared\Handlers\**\*.cs" LinkBase="Shared\Handlers" />
+    <!-- The CloudEvents half of Messaging/. The transport switch is the publishing hosts' own. -->
+    <Compile Include="..\shared\Messaging\**\*.cs" Exclude="..\shared\Messaging\ServiceBusTransport.cs"
+             LinkBase="Shared\Messaging" />
   </ItemGroup>
 
   <ItemGroup>
@@ -53,5 +58,8 @@
   <ItemGroup>
     <None Update="host.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- WidgetCompletedV1 and CloudEventTypes, generated from events/asyncapi.yaml. -->
+  <Import Project="..\shared\Contracts\Contracts.targets" />
 
 </Project>

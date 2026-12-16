@@ -1,7 +1,9 @@
 using Microsoft.Azure.Functions.Worker.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OpenTelemetry.Trace;
 using template.events.Handlers;
+using template.events.Messaging;
 
 var builder = FunctionsApplication.CreateBuilder(args);
 
@@ -11,8 +13,10 @@ var builder = FunctionsApplication.CreateBuilder(args);
 // success, failure, duration - in Application Insights on its own.
 builder.AddServiceDefaults();
 
-// The handler is shared with the events service, where Wolverine resolves it under the local
-// transport. Here it is an ordinary transient the Function takes by constructor injection.
-builder.Services.AddTransient<WidgetCompletedV1Handler>();
+// The dispatcher that reads events, and the handlers it picks by type - the same ones the events
+// service runs under the local transport. The publisher comes with them, for a handler that answers
+// one event with the next; it uses the transport Events:Transport names.
+builder.Services.AddIntegrationEvents(builder.Configuration).AddIntegrationEventHandlers();
+builder.Services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(CloudEventDispatcher.ActivitySourceName));
 
 builder.Build().Run();

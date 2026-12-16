@@ -11,7 +11,7 @@ public sealed class TerraformTestShippingTests
 {
     private static readonly string[] AddOnFiles =
     [
-        "frontend.react.tf", "frontend.blazor-web.tf", "containerapp.events.tf", "servicebus.tf", "functions.tf",
+        "frontend.react.tf", "frontend.blazor-web.tf", "containerapp.events.tf", "servicebus.tf", "eventgrid.tf", "functions.tf",
         "auth.entra-external.tf", "auth.redirects.react.tf", "auth.redirects.blazor-web.tf",
     ];
 

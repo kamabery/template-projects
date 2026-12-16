@@ -210,8 +210,9 @@ event-project/
   src/shared/                  LINKED source, not a project - no .csproj. Everything that is NOT
                                specific to an event store: Domain/ (the aggregate, its events and
                                commands, and WidgetDecisions - the decision logic every host shares),
-                               Contracts/ (incl. WidgetCompletedV1Wire, the body reader),
-                               Messaging/ServiceBusTransport.cs (the Events:Transport switch),
+                               Contracts/ (generated from events/asyncapi.yaml),
+                               Messaging/ (the CloudEvents envelope and the Events:Transport switch),
+                               Endpoints/CloudEventsEndpoint.cs (the http transport's receiver),
                                Projections/WidgetSummary.cs, Controllers/,
                                Abstractions/IWidgetSummaries.cs. See its README.md
   src/template.events/         Marten  / PostgreSQL         host
@@ -374,7 +375,7 @@ later is `aspire update`, which rewrites the `#:` directives rather than you edi
 | — | on the sqlserver branch the event store is the `eventstore` database on `sql` above — no extra resource | — |
 | — | on the sqlite branch it is a local file — no resource, no Docker | — |
 | `events` | the event-store host matching `Database:Provider` — only when `Events:Enabled` | `5090` http (`7290` https, unused); dashboard link opens `/api-docs` |
-| `servicebus` | Azure Service Bus emulator + its companion SQL Server — only when `Events:Transport=azureservicebus` | `5672` AMQP (pinned), `5300` management |
+| `servicebus` | Azure Service Bus emulator + its companion SQL Server — only when `Events:Transport=azureservicebus` | assigned by the AppHost |
 | `functions` | `template.events.functions` under Functions Core Tools, plus its implicit Azurite host storage — only when `Events:Transport=azureservicebus` | assigned by the AppHost |
 | — | Aspire dashboard | `15087` http, `17143` https |
 | — | Dashboard OTLP | `19113` gRPC, `19114` http (https profile: `21222` / `21223`) |
@@ -740,6 +741,13 @@ with `AZURE_CLIENT_ID` for `DefaultAzureCredential`) and the emulator when it is
 On the `sqlite` branch it is the only thing that brings Docker in, which is why it is opt-in there.
 Deployed, `events_transport` defaults to `azureservicebus`.
 
+Two more transports publish through `IIntegrationEventPublisher` instead of Wolverine's Service Bus sender, with
+`IntegrationEventForwarder` between the outbox and it, so a failed send is retried from the outbox. `http` POSTs the
+CloudEvent to `Events:Endpoint`, which the AppHost points at the events service's own `/integration-events`: the
+binding Event Grid uses, with no container and no Docker. `eventgrid` publishes to the topic in `IaC/eventgrid.tf`,
+whose subscription delivers to the same `widget-completed` queue, so the Function does not change.
+`IIntegrationEventPublisher` is also how a handler publishes the next event, in either host.
+
 **Why a Function, not a Wolverine listener in a container app.** The two halves want opposite
 scaling. The events service holds a projection daemon and an outbox, so it never drops below one
 replica, and on SQLite it is pinned to exactly one. The consumer should follow the queue. Flex
@@ -747,11 +755,10 @@ Consumption's target-based scaling divides queue length by `maxConcurrentCalls` 
 `host.json` and scales to zero when the queue is empty. The Function never touches an event store,
 so it scales freely even on SQLite.
 
-**The wire body is pinned by a test.** A Function is not a Wolverine endpoint, so it reads the
-Service Bus body itself through `WidgetCompletedV1Wire.Read`. Wolverine writes **camelCase**; with
-`JsonSerializerOptions.Default`, every field silently deserializes to its default value instead of
-failing. `WidgetCompletedV1WireTests` writes the body through Wolverine's own `DefaultSerializer`,
-so a Wolverine upgrade that changes it fails there, not in a deployed Function.
+**The wire body is a structured CloudEvent.** `CloudEventSerializer` writes it, replacing Wolverine's own
+JSON, and the Function reads it through `CloudEventDispatcher`, which picks the `ICloudEventHandler<T>` by
+the event's `type`. The payload is read strictly: a missing required field, an unknown `type` or a body
+that is not a CloudEvent goes to the dead-letter queue, rather than becoming a default value.
 
 **MassTransit is deliberately not here.** v9 is source-available and requires a licence key at run
 time, and its free tier is a discount you apply for — neither belongs in a template strangers run.
@@ -785,7 +792,8 @@ Seven things that will bite you:
   generates — uses. `WidgetSummary` is the registered one, and it is read-side only. Registering
   `Widget` too would be a second answer to the same question.
 - **Domain events are not integration contracts.** `WidgetCompleted` stays inside the aggregate
-  boundary; `WidgetCompletedV1` is the versioned public fact, carries a stable wire name via
+  boundary; `WidgetCompletedV1` is the versioned public fact, generated at build from
+  `events/asyncapi.yaml` (never edited by hand), carries a stable wire name via
   `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Complete`. A breaking change means
   a new type, not an edited one.
 - **`shared/` is linked, not referenced, and that is what keeps MVC simple.** `WidgetsController`
@@ -837,7 +845,7 @@ part a future session needs before editing anything.
 
 **One `.tf` file per add-on, and no markers.** Terraform loads every `*.tf` in a directory, so an
 add-on contributes by dropping a file in — `frontend.react.tf`, `frontend.blazor-web.tf`,
-`containerapp.events.tf`, `servicebus.tf`, `functions.tf`. This is the one place `dotnet new`'s inability to merge
+`containerapp.events.tf`, `servicebus.tf`, `eventgrid.tf`, `functions.tf`. This is the one place `dotnet new`'s inability to merge
 costs nothing, which is why there is no `<<addon-iac>>` marker and why the wiring files have almost
 nothing to say about it. `stage.ps1` distributes the subsets.
 
@@ -1361,9 +1369,8 @@ future session doesn't have to re-read it:
 - Don't add `ListenToAzureServiceBusQueue` for `widget-completed` to the events service. The Function
   is the queue's only consumer; a Wolverine listener competes with it and each quietly receives about
   half the messages. `ServiceBusTransportTests` fails over it.
-- Don't read the Service Bus body with `JsonSerializerOptions.Default`, or anything but
-  `WidgetCompletedV1Wire.Read`. Wolverine writes camelCase, and default options deserialize every
-  field of a real message to its default value without throwing.
+- Don't read the Service Bus body yourself. `CloudEventDispatcher` is strict about the contract; plain
+  `JsonSerializer` reads a missing or misnamed field as its default value without throwing.
 - Don't add `Microsoft.Azure.Functions.Worker.ApplicationInsights` to the Functions project.
   `AddServiceDefaults()` already ships the worker's logs and traces through the Azure Monitor
   distro, and `OpenTelemetryLogForwarder` would write every event to that package's provider as

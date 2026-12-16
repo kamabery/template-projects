@@ -58,18 +58,32 @@
     <!-- Azure Service Bus, referenced by all three hosts and selected by Events:Transport - see
          src/shared/Messaging/ServiceBusTransport.cs. It is the deployed default; locally the
          default is durable local queues, which need neither this broker nor the emulator
-         container, and Wolverine's UseAzureServiceBusEmulator is what makes the opt-in local run
+         container, and the AppHost's emulator is what makes the opt-in local run
          work with no Azure subscription. -->
     <PackageVersion Include="WolverineFx.AzureServiceBus" Version="6.33.0" />
     <!-- DefaultAzureCredential, for the deployed namespace. It picks up the container app's
          user-assigned managed identity through AZURE_CLIENT_ID, so no connection string exists. -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <!-- The CloudEvents envelope every integration event travels in, on every transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.SystemTextJson" Version="2.9.0" />
+    <!-- Reads a CloudEvent off an HTTP request: the consumer endpoint of the http transport. -->
+    <PackageVersion Include="CloudNative.CloudEvents.AspNetCore" Version="2.9.0" />
+    <!-- Publishes to the Event Grid topic when Events:Transport is eventgrid. -->
+    <PackageVersion Include="Azure.Messaging.EventGrid" Version="5.0.0" />
+    <!-- For CloudEventSpanProcessor in the unit suite; the services get it through servicedefaults. The same
+         version as OpenTelemetry.Extensions.Hosting in base-project/Directory.Packages.props. -->
+    <PackageVersion Include="OpenTelemetry" Version="1.18.0" />
   </ItemGroup>
 
   <ItemGroup Label="Azure Functions - the widget-completed consumer, template.events.functions">
     <PackageVersion Include="Microsoft.Azure.Functions.Worker" Version="2.52.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Sdk" Version="2.1.0" />
     <PackageVersion Include="Microsoft.Azure.Functions.Worker.Extensions.ServiceBus" Version="5.24.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
+    <!-- Reads events/asyncapi.yaml. Never reaches a deployed service: the generator runs at build. -->
+    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
   <ItemGroup Label="ASP.NET Core">

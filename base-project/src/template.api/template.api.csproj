@@ -68,6 +68,14 @@
     <None Include="..\..\flags.json" Link="flags.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher) -->
+  <!-- The events slice's one file in the API, the way in to its internal service. Linked here because it
+       lives beside the slice in this workspace; aspire-events drops it into this project's folder. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\event-project\src\template.api\**\*.cs" LinkBase="Events" />
+  </ItemGroup>
+  <!--#endif -->
+
   <ItemGroup>
     <!-- Top-level statements make the generated Program class internal, so
          WebApplicationFactory<Program> in the test project cannot see it without this. -->

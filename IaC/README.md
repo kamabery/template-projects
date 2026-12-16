@@ -7,7 +7,7 @@ slice - **Azure Service Bus** plus an **Azure Functions** consumer that scales w
 
 Terraform loads every `*.tf` in this directory, which is why the add-ons need no merge step: the
 React front end is `frontend.react.tf`, the events slice is `containerapp.events.tf`,
-`servicebus.tf` and `functions.tf`, and a scaffold simply has the files for the pieces it has.
+`servicebus.tf`, `eventgrid.tf` and `functions.tf`, and a scaffold simply has the files for the pieces it has.
 
 ## What gets created
 
@@ -23,6 +23,7 @@ resource group
 ├── database                                           database.tf -> modules/database-*
 │   └── appdb, and eventstore when include_events
 ├── service bus namespace + widget-completed queue       servicebus.tf            (events only)
+├── event grid topic, delivering to that queue          eventgrid.tf             (events_transport = eventgrid)
 ├── function app: consumer   Flex Consumption + storage functions.tf             (events only)
 ├── role: read the shared feature flag table             flags.tf                 (flags_table set)
 ├── app service F1 plan + web app: api, serving the UI  appservice.tf            (appservice-free only)
@@ -40,7 +41,7 @@ resource group
 | **State** | An Azure storage account, signed in to with Entra ID. `backend.tf` is an empty `backend "azurerm" {}` block; `terraform init` is told the account, container and key, so nothing about who runs it is baked into a scaffold. A gitignored `backend_override.tf` with `backend "local" {}` gives local state for experiments. |
 | **Environments** | `envs/dev.tfvars` and `envs/staging.tfvars`, plus `envs/ephemeral.tfvars` for a factory job's preview (`environment = j<NNN>`, scale to zero, tagged `ephemeral`). One state file per environment, `<repository>/<environment>.tfstate`. **No production by default**: `guards.tf` refuses `prod` unless a human opts in with a hand-applied `envs/prod.tfvars` that sets `production = true` (its own state key, applied by hand; the workflow and the factory never pass it). Nothing here deploys one. `RESOURCE-MAP.md` lists the Azure twin of every local resource; `aspire-addon infra check` enforces it and `infra adopt` brings an older scaffold's pack-owned infra files forward. |
 | **Deploying** | `.github/workflows/deploy.yml` and `destroy.yml`, dispatch only, for `j<NNN>` previews. Terraform runs only in the **locked workflow** they call, `kamabery/ai-factory/.github/workflows/preview-terraform.yml@main`: a job's branch can edit its own workflows, so the identity that can apply is one Azure lets sign in only from there. dev and staging have no workflow yet; a person applies them by hand. |
-| **Messaging** | Deployed, the events service publishes `WidgetCompletedV1` to Service Bus on every event store (`events_transport` defaults to `azureservicebus`), through its own outbox. The **only** consumer is an Azure Function on **Flex Consumption**: target-based scaling divides the queue length by `maxConcurrentCalls` in the project's `host.json`, up to `functions_max_instances`, and scales to zero when the queue is empty. The events service keeps `min_replicas = 1` for its projection daemon; the consumer does not inherit that. It reaches its storage and the namespace with the same managed identity, so there is no connection string anywhere. |
+| **Messaging** | Deployed, the events service publishes `WidgetCompletedV1` to Service Bus on every event store (`events_transport` defaults to `azureservicebus`), through its own outbox. `events_transport = "eventgrid"` puts an Event Grid topic in front of that queue: the topic takes CloudEvents, delivers them to the queue as the managed identity, and keeps what it cannot deliver in the Functions storage account's `eventgrid-dead-letter` container. The **only** consumer is an Azure Function on **Flex Consumption**: target-based scaling divides the queue length by `maxConcurrentCalls` in the project's `host.json`, up to `functions_max_instances`, and scales to zero when the queue is empty. The events service keeps `min_replicas = 1` for its projection daemon; the consumer does not inherit that. It reaches its storage and the namespace with the same managed identity, so there is no connection string anywhere, and the topic's access keys are off. |
 
 ## Apply it
 
@@ -82,6 +83,13 @@ dotnet ef database update \
   --project src/<name>.api.migrations.<provider> \
   --startup-project src/<name>.api \
   --connection "$CONN"
+```
+
+With the events slice, its store has tables of its own, which its host makes (the workflow does the same):
+
+```bash
+ConnectionStrings__eventstore=$(az keyvault secret show --vault-name "$KV" --name eventstore-connection --query value -o tsv) \
+  dotnet run --project src/<events host> --no-launch-profile -- schema
 ```
 
 Your own address is not covered by the database's `AllowAzureServices` rule. Add it to

@@ -35,6 +35,11 @@ output "appdb_connection_secret_name" {
   value       = module.database.appdb_connection_secret_name
 }
 
+output "eventstore_connection_secret_name" {
+  description = "Null without the events slice."
+  value       = module.database.eventstore_connection_secret_name
+}
+
 output "container_app_environment_default_domain" {
   value = local.container_app_environment_domain
 }

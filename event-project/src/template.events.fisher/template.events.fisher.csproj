@@ -31,6 +31,9 @@
          the configuration selects it. -->
     <PackageReference Include="WolverineFx.AzureServiceBus" />
     <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="CloudNative.CloudEvents.SystemTextJson" />
+    <PackageReference Include="CloudNative.CloudEvents.AspNetCore" />
+    <PackageReference Include="Azure.Messaging.EventGrid" />
     <PackageReference Include="Fisher" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
@@ -53,5 +56,8 @@
          events slice into src/ and rewrites this to a normal sibling path. -->
     <ProjectReference Include="..\..\..\base-project\src\template.servicedefaults\template.servicedefaults.csproj" />
   </ItemGroup>
+
+  <!-- WidgetCompletedV1 and CloudEventTypes, generated from events/asyncapi.yaml. -->
+  <Import Project="..\shared\Contracts\Contracts.targets" />
 
 </Project>
