@@ -128,6 +128,11 @@ run "the_functions_storage_account_is_keyless" {
     condition     = azurerm_function_app_flex_consumption.consumer.app_settings["AzureWebJobsStorage__accountName"] == module.functions_storage.name
     error_message = "The Functions host's own storage must be the module's account."
   }
+  # Seen live: left out, azurerm adds one with an account key, and the host never listens to the queue.
+  assert {
+    condition     = try(azurerm_function_app_flex_consumption.consumer.app_settings["AzureWebJobsStorage"], null) == ""
+    error_message = "AzureWebJobsStorage must be set, and blank: azurerm otherwise adds one holding an account key, which a keyless account refuses."
+  }
 }
 
 run "events_go_to_service_bus_and_no_topic_is_made_by_default" {

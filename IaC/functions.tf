@@ -115,6 +115,9 @@ resource "azurerm_function_app_flex_consumption" "consumer" {
     "servicebus__clientId"                = azurerm_user_assigned_identity.app.client_id
 
     # The host's own storage, by identity for the same reason.
+    # The bare setting is blanked because azurerm otherwise adds one holding an account key. The host prefers that one to
+    # these three, and a keyless account refuses it (403): the host never starts listening to the queue.
+    "AzureWebJobsStorage"              = ""
     "AzureWebJobsStorage__accountName" = module.functions_storage.name
     "AzureWebJobsStorage__credential"  = "managedidentity"
     "AzureWebJobsStorage__clientId"    = azurerm_user_assigned_identity.app.client_id

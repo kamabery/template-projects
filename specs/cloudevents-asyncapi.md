@@ -1,6 +1,6 @@
 # Integration events: CloudEvents on the wire, AsyncAPI as the source of truth
 
-**Status:** grilled 2026-12-03, checked against main and C8-C10 added 2026-12-15. Steps 1-3 built the same day; Event Grid is not yet proven on Azure, and no PR is open. Branch `feature/29-cloudevents`. Coordinated by ai-factory roadmap spec 29,
+**Status:** grilled 2026-12-03, checked against main and C8-C10 added 2026-12-15. Steps 1-3 built the same day; Both brokers proven on Azure 2026-12-16 (one-off Postgres environment, destroyed after). No PR is open. Branch `feature/29-cloudevents`. Coordinated by ai-factory roadmap spec 29,
 which runs after 28. **Owner of the decisions:** Kurt.
 
 ## Why
@@ -201,8 +201,14 @@ contract; `tools/template.events.contractgen` generates it, through `src/shared/
 - **Wolverine's health check was traced.** `The_event_stores_own_polling_is_not_traced` failed now and then on SQL Server. The
   cause: Wolverine traces its node health check by default (`wolverine_node_assignments`), a root trace every few seconds on every
   store. The test only noticed when the database call was exported before its parent. Turned off for all hosts; the test now looks for the check by name.
-- **Open:** Microsoft's documentation does not say that Event Grid's message to Service Bus is a structured CloudEvent. Only a
-  preview can show it.
+- **Proven on Azure, 2026-12-16** (a Postgres scaffold applied by hand, so deploy.yml itself was not run). Event Grid's message
+  to Service Bus is the whole structured CloudEvent: content type `application/cloudevents+json; charset=utf-8`, `traceparent`
+  and `correlationid` intact, peeked off the queue before the Function was deployed. On Event Grid and on Service Bus, one
+  trace in Application Insights runs from the API's request to the Function's handler. The hosts' `schema` command made the
+  event store's tables on Azure Postgres.
+- **Found there, and older than this spec:** the deployed Function never listened to its queue. azurerm adds an
+  `AzureWebJobsStorage` setting with an account key, the host prefers it to the identity settings, and the keyless account
+  answers 403. `IaC/functions.tf` now blanks it, which shows as a small in-place change on every plan.
 
 ## Risks
 
