@@ -42,4 +42,15 @@ public sealed class FrontendDesignSkillTests
         Design.ShouldContain("no hero");
         Design.ShouldContain("Where the skill and this file disagree, this file wins.");
     }
+
+    // stage.ps1 refuses the bare sourceName token in a staged file: the React template's substitution would splice the
+    // project's name into it. #26 and #27 shipped two in section 9, and only the pack build noticed.
+    [Fact]
+    public void Design_doc_has_no_bare_source_name_token()
+    {
+        var hits = Design.Split('\n').Select((line, i) => (line, n: i + 1))
+            .Where(l => System.Text.RegularExpressions.Regex.IsMatch(l.line, @"(?<![\w.-])template(?![\w.-])"))
+            .Select(l => $"docs/DESIGN.md:{l.n}").ToList();
+        hits.ShouldBeEmpty();
+    }
 }
