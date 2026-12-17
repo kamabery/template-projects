@@ -1,13 +1,14 @@
 {
   "name": "aspire-starter",
-  "version": "1.1.0",
-  "description": "boot-strap-app creates a new AspireStarter solution; enhance-app adds events, React, Blazor or sign-in to an existing one through the aspire-addon CLI; deploy-app makes one deployable and gets its ephemeral previews applied.",
+  "version": "1.2.0",
+  "description": "boot-strap-app creates a new AspireStarter solution; enhance-app adds events, React, Blazor or sign-in to an existing one through the aspire-addon CLI; deploy-app makes one deployable and gets its ephemeral previews applied; frontend-design (from anthropics/skills) gives new UI a deliberate visual direction within docs/DESIGN.md.",
   "author": {
     "name": "Kurt Mabery"
   },
   "skills": [
     "./.claude/skills/boot-strap-app",
     "./.claude/skills/enhance-app",
-    "./.claude/skills/deploy-app"
+    "./.claude/skills/deploy-app",
+    "./.claude/skills/frontend-design"
   ]
 }

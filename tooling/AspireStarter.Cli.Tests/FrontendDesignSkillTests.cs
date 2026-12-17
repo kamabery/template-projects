@@ -1,0 +1,35 @@
+using System.Text.Json;
+using Shouldly;
+
+namespace AspireStarter.Cli.Tests;
+
+// ai-factory spec 30 (D1, D6, D7): the aspire-starter plugin carries the frontend-design skill, which a factory build
+// loads for new UI, and DESIGN.md says what an app's direction may change and where it is recorded.
+public sealed class FrontendDesignSkillTests
+{
+    private static readonly string Design = File.ReadAllText(RepoPaths.File("docs/DESIGN.md"));
+
+    [Fact]
+    public void Plugin_lists_frontend_design()
+    {
+        using var manifest = JsonDocument.Parse(File.ReadAllText(RepoPaths.File(".claude-plugin/plugin.json")));
+        var skills = manifest.RootElement.GetProperty("skills").EnumerateArray().Select(s => s.GetString()).ToList();
+        skills.ShouldContain("./.claude/skills/frontend-design");
+    }
+
+    [Fact]
+    public void Skill_ships_with_its_licence()
+    {
+        File.ReadAllText(RepoPaths.File(".claude/skills/frontend-design/SKILL.md")).ShouldContain("name: frontend-design");
+        File.Exists(RepoPaths.File(".claude/skills/frontend-design/LICENSE.txt")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Design_doc_says_what_a_direction_may_change()
+    {
+        Design.ShouldContain("## 9. An app's direction");
+        Design.ShouldContain("- Design: prototype I-NNN");
+        Design.ShouldContain("- Design: new");
+        Design.ShouldContain("/aspire-starter:frontend-design");
+    }
+}
