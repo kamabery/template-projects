@@ -32,4 +32,14 @@ public sealed class FrontendDesignSkillTests
         Design.ShouldContain("- Design: new");
         Design.ShouldContain("/aspire-starter:frontend-design");
     }
+
+    // Kurt, 2026-12-17: in a line-of-business app, fewer clicks and an obvious next step outrank setting a tone, so the
+    // skill's hero and "one memorable element" give way to the doctrine.
+    [Fact]
+    public void Design_doc_puts_the_task_before_the_tone()
+    {
+        Design.ShouldContain("**Task first.**");
+        Design.ShouldContain("no hero");
+        Design.ShouldContain("Where the skill and this file disagree, this file wins.");
+    }
 }

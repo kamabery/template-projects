@@ -407,6 +407,25 @@ subject, with the `frontend-design` skill (`/aspire-starter:frontend-design`, sh
 workspace's plugin). Section 3's rules still hold, so the direction works *through* the system, never
 around it.
 
+**Task first.** These are line-of-business apps: people open them to get something done, many times a
+day. Fewer clicks and an obvious next step matter more than setting a tone, and a home page or
+dashboard that answers nothing is more annoying than it is impressive. The skill is written for sites
+that must make an impression, and three of its habits do not apply here:
+
+- **There is no hero.** The first thing a user sees is their data and the action they most often take
+  next - section 4.1's dashboard - not a headline, an image or an animation. A banner that pushes the
+  first actionable row below the fold costs a scroll on every visit.
+- **No aesthetic risk at the cost of a click.** A direction may be distinctive in its palette, type and
+  density; it may not hide an action, rename a control so it is less obvious, or add a step to look
+  better. The test for every choice is: does the user reach the next step faster, or at least as fast?
+- **The memorable thing is speed.** Where the skill says to let one element be memorable, here that
+  element is the primary task: the one control a screen exists for, the most visible thing on it.
+  Decoration that serves no task is cut, as section 4.1 already says of Home.
+
+Use the skill for what it is good at here: choosing a palette and type that fit the subject instead
+of the template's defaults, and avoiding the tells of a generated page.
+Where the skill and this file disagree, this file wins.
+
 **What a direction may change:**
 
 - **Token values.** The palette behind `surface`, `brand` and the intents, the radii, the shadows and
