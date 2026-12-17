@@ -315,7 +315,7 @@ show the hop through the emulator.
 - **Domain events are not integration contracts.** `WidgetCompleted` stays inside the aggregate
   boundary; `WidgetCompletedV1` is the versioned public fact, generated at build from
   `events/asyncapi.yaml` (never edited by hand), carries a stable wire name via
-  `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Approve`. A breaking change means
+  `[MessageIdentity]`, and is mapped explicitly in `WidgetDecisions.Complete`. A breaking change means
   a new type, not an edited one.
 - **`WolverineFx.RuntimeCompilation` is load-bearing and unreferenced by name.** Wolverine 6 removed
   the Roslyn compiler from the core package, and the default `TypeLoadMode.Dynamic` compiles handler
