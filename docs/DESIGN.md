@@ -401,7 +401,7 @@ suite built only on them cannot see any of the failures above. Seeing them needs
 
 ## 9. An app's direction
 
-The template's look is a starting point, not every app's look. A new app, or a new screen whose UI is
+The scaffold's look is a starting point, not every app's look. A new app, or a new screen whose UI is
 complex, gets a **direction**: a deliberate choice of palette, type and composition made for its
 subject, with the `frontend-design` skill (`/aspire-starter:frontend-design`, shipped in this
 workspace's plugin). Section 3's rules still hold, so the direction works *through* the system, never
@@ -423,7 +423,7 @@ that must make an impression, and three of its habits do not apply here:
   Decoration that serves no task is cut, as section 4.1 already says of Home.
 
 Use the skill for what it is good at here: choosing a palette and type that fit the subject instead
-of the template's defaults, and avoiding the tells of a generated page.
+of the scaffold's defaults, and avoiding the tells of a generated page.
 Where the skill and this file disagree, this file wins.
 
 **What a direction may change:**
