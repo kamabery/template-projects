@@ -31,7 +31,12 @@
     <meta name="apple-mobile-web-app-title" content="AspireStarterAppName" />
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      Shown until React's first render replaces it. main.tsx renders only after initAuth, which
+      waits on the API, and an API scaled to zero takes about 40 s to answer. The classes come from
+      src/index.css, which main.tsx loads before it waits.
+    -->
+    <div id="root"><p role="status" class="p-10 text-center text-content-muted">Starting…</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
