@@ -10,8 +10,8 @@ public sealed class AddCommandTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private const string AppHost = """
-        #:sdk Aspire.AppHost.Sdk@13.5.1
-        #:package Aspire.Hosting.PostgreSQL@13.5.1
+        #:sdk Aspire.AppHost.Sdk@13.6.5
+        #:package Aspire.Hosting.PostgreSQL@13.6.5
         // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 
         var builder = DistributedApplication.CreateBuilder(args);
@@ -100,7 +100,7 @@ public sealed class AddCommandTests : IDisposable
         File.Exists(Path.Combine(_root, "src/ui/react/package.json")).ShouldBeTrue();
         Directory.Exists(Path.Combine(_root, ".scaffold")).ShouldBeFalse();
         var apphost = Read(".aspire/apphost.cs");
-        apphost.ShouldContain("#:package Aspire.Hosting.JavaScript@13.5.1", Case.Sensitive);
+        apphost.ShouldContain("#:package Aspire.Hosting.JavaScript@13.6.5", Case.Sensitive);
         apphost.ShouldContain("builder.AddViteApp(\"ui\"", Case.Sensitive);
         apphost.IndexOf("PublishAsStaticWebsite").ShouldBeGreaterThan(apphost.IndexOf("<<addon-publish>>"));
         Read(".aspirestarter.json").ShouldContain("\"ui-react\"", Case.Sensitive);
@@ -128,7 +128,7 @@ public sealed class AddCommandTests : IDisposable
         Read("Directory.Packages.props").ShouldContain("WolverineFx.Marten", Case.Sensitive);
         Read(".aspire/appsettings.json").ShouldContain("\"Events\": {", Case.Sensitive);
         Read("shop.slnx").ShouldContain("template.events.tests.csproj", Case.Sensitive);
-        Read(".aspire/apphost.cs").ShouldContain("#:package Aspire.Hosting.Azure.ServiceBus@13.5.1", Case.Sensitive);
+        Read(".aspire/apphost.cs").ShouldContain("#:package Aspire.Hosting.Azure.ServiceBus@13.6.5", Case.Sensitive);
         _output.ToString().ShouldContain("include_events = true", Case.Sensitive);
     }
 

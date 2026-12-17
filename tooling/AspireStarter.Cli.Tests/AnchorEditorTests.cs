@@ -7,8 +7,8 @@ public class AnchorEditorTests
     // A raw string literal takes the source file's line endings, so these are pinned to LF: on a
     // CRLF checkout the input would otherwise not be what the assertions below describe.
     private static readonly string AppHost = """
-        #:sdk Aspire.AppHost.Sdk@13.5.1
-        #:package Aspire.Hosting.PostgreSQL@13.5.1
+        #:sdk Aspire.AppHost.Sdk@13.6.5
+        #:package Aspire.Hosting.PostgreSQL@13.6.5
         // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 
         var builder = DistributedApplication.CreateBuilder(args);
@@ -30,7 +30,7 @@ public class AnchorEditorTests
         var (result, outcome) = AnchorEditor.Insert(AppHost, "<<addon-packages>>", "above", "#:package A@1");
 
         outcome.ShouldBe(EditOutcome.Applied);
-        result.ShouldContain("#:package Aspire.Hosting.PostgreSQL@13.5.1\n#:package A@1\n// <<addon-packages>>", Case.Sensitive);
+        result.ShouldContain("#:package Aspire.Hosting.PostgreSQL@13.6.5\n#:package A@1\n// <<addon-packages>>", Case.Sensitive);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class AnchorEditorTests
     [Fact]
     public void AlreadyPresent_LeavesTheContentAlone()
     {
-        var (result, outcome) = AnchorEditor.Insert(AppHost, "<<addon-packages>>", "above", "#:package Aspire.Hosting.PostgreSQL@13.5.1");
+        var (result, outcome) = AnchorEditor.Insert(AppHost, "<<addon-packages>>", "above", "#:package Aspire.Hosting.PostgreSQL@13.6.5");
 
         outcome.ShouldBe(EditOutcome.AlreadyPresent);
         result.ShouldBe(AppHost);
@@ -57,7 +57,7 @@ public class AnchorEditorTests
         var (result, outcome) = AnchorEditor.Insert(WithoutMarkers(AppHost), "<<addon-packages>>", "above", "#:package A@1");
 
         outcome.ShouldBe(EditOutcome.AppliedByFallback);
-        result.ShouldContain("#:package Aspire.Hosting.PostgreSQL@13.5.1\n#:package A@1\n", Case.Sensitive);
+        result.ShouldContain("#:package Aspire.Hosting.PostgreSQL@13.6.5\n#:package A@1\n", Case.Sensitive);
     }
 
     [Theory]

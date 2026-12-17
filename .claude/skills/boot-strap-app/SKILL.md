@@ -158,8 +158,8 @@ Three edits live outside the markers, so they are the ones to check in the CLI's
   and `src/<name>.events.functions`, the store-agnostic Service Bus consumer. The code the hosts
   share lives in `src/shared/` and is *linked* into whichever host shipped, so it is not a project
   and gets no solution entry of its own.
-- **Events, on every store,** needs `#:package Aspire.Hosting.Azure.ServiceBus@13.5.1` and
-  `#:package Aspire.Hosting.Azure.Functions@13.5.1` added at `<<addon-packages>>`, even though the
+- **Events, on every store,** needs `#:package Aspire.Hosting.Azure.ServiceBus@13.6.5` and
+  `#:package Aspire.Hosting.Azure.Functions@13.6.5` added at `<<addon-packages>>`, even though the
   local transport is the default — both branches of the `Events:Transport` switch are compiled. The
   wiring file you were handed has the exact lines; follow it rather than this summary.
 - **Blazor with `--web true`** needs `Cors:AllowedOrigins` populated in the API's `appsettings.json`.

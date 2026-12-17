@@ -103,7 +103,7 @@ constant clarification.
   named `template-projects` (plural) and is a container, and `specs/` holds proposals that are not
   implemented in it. Anything at the workspace root is workspace-level and does **not** get packed
   into the template — which now includes the solution and the AppHost.
-- **Stack:** .NET 10 + Aspire 13.5.1 AppHost and one ASP.NET Core API on the back, reading its
+- **Stack:** .NET 10 + Aspire 13.6.5 AppHost and one ASP.NET Core API on the back, reading its
   data via EF Core 10 from a Postgres or SQL Server Express container, or from a local SQLite
   file with no container at all. **Two** front
   ends on top of it: React 19 + Vite 8 + the TanStack suite + Tailwind CSS v4, and a Blazor UI
@@ -357,7 +357,7 @@ dotnet test tests/template.events.tests
 cd src/template.events && dotnet run
 ```
 
-`aspire run` needs the CLI on `PATH`, and `apphost.cs` pins `Aspire.AppHost.Sdk@13.5.1`, so an
+`aspire run` needs the CLI on `PATH`, and `apphost.cs` pins `Aspire.AppHost.Sdk@13.6.5`, so an
 older CLI will not match. Update with `dotnet tool update --global aspire.cli`. Bumping the pin
 later is `aspire update`, which rewrites the `#:` directives rather than you editing them by hand.
 
@@ -928,7 +928,7 @@ there isn't one. Two deliberate opt-outs:
 - `.aspire/Directory.Packages.props` turns CPM off for the AppHost directory. `aspire run` builds
   the file-based AppHost by generating a synthetic `apphost.cs.csproj` next to it; that project
   sits inside the repository, so any `Directory.Packages.props` an ancestor directory holds would
-  apply to it and NuGet would reject the version on the `#:package Aspire.Hosting.JavaScript@13.5.1`
+  apply to it and NuGet would reject the version on the `#:package Aspire.Hosting.JavaScript@13.6.5`
   directive with **NU1008**. Since `.aspire/` moved to the workspace root nothing above it declares
   CPM today, so the file is currently belt-and-braces — keep it: it is what makes the AppHost
   self-describing, which is what `aspire update` expects.

@@ -14,7 +14,7 @@ public sealed class AuthAddOnTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private const string AppHost = """
-        #:sdk Aspire.AppHost.Sdk@13.5.1
+        #:sdk Aspire.AppHost.Sdk@13.6.5
         // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 
         var builder = DistributedApplication.CreateBuilder(args);

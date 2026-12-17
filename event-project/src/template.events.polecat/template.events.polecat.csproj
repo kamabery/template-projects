@@ -34,6 +34,9 @@
     <PackageReference Include="CloudNative.CloudEvents.AspNetCore" />
     <PackageReference Include="Azure.Messaging.EventGrid" />
     <PackageReference Include="Polecat" />
+    <!-- Not used directly: lifts SqlClient's transitive Pkcs 9.0.13 to a release without
+         GHSA-846f-f764-76mx. Drop it once Polecat brings a fixed SqlClient. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <PackageReference Include="OpenTelemetry.Instrumentation.SqlClient" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />

@@ -3,7 +3,8 @@ namespace AspireStarter.Cli.Tests;
 // The style guide is a local tool (factory spec 23): two scaffolded apps shipped it in their
 // production nav. A production build carries neither the route's page nor its nav item; a
 // development build carries both.
-public sealed class ReactStyleGuideTests(ReactBuildFixture builds) : IClassFixture<ReactBuildFixture>
+[Collection(ReactBuildCollection.Name)]
+public sealed class ReactStyleGuideTests(ReactBuildFixture builds)
 {
     // A group heading only the style guide page renders.
     private const string GuideOnly = "Navigation and structure";
