@@ -43,6 +43,9 @@
          The AppHost pins mssql/server:2025-latest for that reason. Azure SQL Database has the
          native json type GA, so the deployed path needs nothing extra. -->
     <PackageVersion Include="Polecat" Version="5.22.0" />
+    <!-- Transitive through Polecat's Microsoft.Data.SqlClient (9.0.13); pinned for GHSA-846f-f764-76mx
+         (template.events.polecat.csproj). -->
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <!-- SQL Server dependency spans for the Polecat host (specs/events-telemetry.md, E7). Polecat's own
          spans are in-process only; this is what puts its SQL in a trace as a database call. The 1.18
          line, matching servicedefaults' OpenTelemetry packages. -->
@@ -87,7 +90,7 @@
   </ItemGroup>
 
   <ItemGroup Label="ASP.NET Core">
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.11" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- UI only, exactly as in base-project: renders the document AddOpenApi() generates. Note it
          is SwaggerUI, not SwaggerGen - no second document generator, no dependencies. -->
     <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />

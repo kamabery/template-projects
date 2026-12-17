@@ -1,26 +1,26 @@
-#:sdk Aspire.AppHost.Sdk@13.5.1
+#:sdk Aspire.AppHost.Sdk@13.6.5
 //#if (includeReact)
-#:package Aspire.Hosting.JavaScript@13.5.1
+#:package Aspire.Hosting.JavaScript@13.6.5
 //#endif
 //#if (dbProvider == "postgres" || includeEventsMarten)
-#:package Aspire.Hosting.PostgreSQL@13.5.1
+#:package Aspire.Hosting.PostgreSQL@13.6.5
 //#endif
 //#if (dbProvider == "sqlserver" || includeEventsPolecat)
-#:package Aspire.Hosting.SqlServer@13.5.1
+#:package Aspire.Hosting.SqlServer@13.6.5
 //#endif
 //#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher)
 // Any events host can ask for a broker, and only when Events:Transport says so - and the Function
 // that consumes it comes with it. Both packages are still needed unconditionally, because both
 // transport branches are live code.
-#:package Aspire.Hosting.Azure.ServiceBus@13.5.1
-#:package Aspire.Hosting.Azure.Functions@13.5.1
+#:package Aspire.Hosting.Azure.ServiceBus@13.6.5
+#:package Aspire.Hosting.Azure.Functions@13.6.5
 //#endif
 //#if (includeAuth)
-#:package Aspire.Hosting.Keycloak@13.5.1-preview.1.26420.4
+#:package Aspire.Hosting.Keycloak@13.6.5-preview.1.26559.7
 //#endif
 // The flag store on Azurite, behind Flags:Store (below). Needed unconditionally, as the Service Bus
 // package is for Events:Transport: both branches are live code.
-#:package Aspire.Hosting.Azure.Storage@13.5.1
+#:package Aspire.Hosting.Azure.Storage@13.6.5
 // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 #:property AspireUseCliBundle=true
 

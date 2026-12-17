@@ -219,13 +219,13 @@ if (eventsEnabled
 
 ## 5. `.aspire/apphost.cs` — package directives
 
-`#:package Aspire.Hosting.SqlServer@13.5.1` is **already present** — this variant pairs with
+`#:package Aspire.Hosting.SqlServer@13.6.5` is **already present** — this variant pairs with
 `--dbProvider sqlserver`. The transport and Functions packages are not. Insert them **above** the
 line containing `<<addon-packages>>`:
 
 ```csharp wire file=.aspire/apphost.cs at=<<addon-packages>> pos=above
-#:package Aspire.Hosting.Azure.ServiceBus@13.5.1
-#:package Aspire.Hosting.Azure.Functions@13.5.1
+#:package Aspire.Hosting.Azure.ServiceBus@13.6.5
+#:package Aspire.Hosting.Azure.Functions@13.6.5
 ```
 
 Both are needed even when `Events:Transport` is `local`, because both branches of the transport

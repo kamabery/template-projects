@@ -215,12 +215,12 @@ if (eventsEnabled && databaseProvider.Equals("postgres", StringComparison.Ordina
 ## 5. `.aspire/apphost.cs` — package directives
 
 This variant pairs with `--dbProvider postgres`, so the line
-`#:package Aspire.Hosting.PostgreSQL@13.5.1` is **already present**. The transport and Functions
+`#:package Aspire.Hosting.PostgreSQL@13.6.5` is **already present**. The transport and Functions
 packages are not. Insert them **above** the line containing `<<addon-packages>>`:
 
 ```csharp wire file=.aspire/apphost.cs at=<<addon-packages>> pos=above
-#:package Aspire.Hosting.Azure.ServiceBus@13.5.1
-#:package Aspire.Hosting.Azure.Functions@13.5.1
+#:package Aspire.Hosting.Azure.ServiceBus@13.6.5
+#:package Aspire.Hosting.Azure.Functions@13.6.5
 ```
 
 Both are needed even when `Events:Transport` is `local`, because both branches of the transport

@@ -703,7 +703,7 @@ The React app has **no test runner** — it is covered by `npm run typecheck` an
 ## Environment notes
 
 **The Aspire CLI is a global tool, not something package restore brings in.** `aspire run` needs it
-on `PATH`, and `.aspire/apphost.cs` pins `Aspire.AppHost.Sdk@13.5.1` in its `#:sdk` directive, so an
+on `PATH`, and `.aspire/apphost.cs` pins `Aspire.AppHost.Sdk@13.6.5` in its `#:sdk` directive, so an
 older CLI will not match:
 
 ```powershell
@@ -718,7 +718,7 @@ Bumping the SDK later is `aspire update`, which rewrites the `#:sdk` and `#:pack
 CLI builds the file-based AppHost by generating a synthetic `apphost.cs.csproj` next to `apphost.cs`;
 that project sits inside the repository, so without that file it inherits whichever
 `Directory.Packages.props` an ancestor directory holds, and central package management forbids the version on the
-`#:package Aspire.Hosting.JavaScript@13.5.1` directive. Do not delete it.
+`#:package Aspire.Hosting.JavaScript@13.6.5` directive. Do not delete it.
 
 **`AddCSharpApp` is experimental**, hence the `#pragma warning disable ASPIRECSHARPAPPS001` at the
 top of `apphost.cs`. It is the right call anyway: it takes a path instead of a `ProjectReference`, so

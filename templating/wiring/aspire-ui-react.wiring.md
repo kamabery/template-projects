@@ -13,7 +13,7 @@ The AppHost owns it through `AddViteApp`.
 Insert **above** the line containing `<<addon-packages>>`:
 
 ```csharp wire file=.aspire/apphost.cs at=<<addon-packages>> pos=above
-#:package Aspire.Hosting.JavaScript@13.5.1
+#:package Aspire.Hosting.JavaScript@13.6.5
 ```
 
 ## 2. `.aspire/apphost.cs` — the resource

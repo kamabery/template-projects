@@ -13,7 +13,7 @@ External ID in Azure.
 ## 1. `.aspire/apphost.cs` - package directive
 
 ```csharp wire file=.aspire/apphost.cs at=<<addon-packages>> pos=above
-#:package Aspire.Hosting.Keycloak@13.5.1-preview.1.26420.4
+#:package Aspire.Hosting.Keycloak@13.6.5-preview.1.26559.7
 ```
 
 ## 2. `.aspire/apphost.cs` - Keycloak, and the API pointed at it

@@ -218,14 +218,14 @@ This variant declares no store container, so it needs no database hosting packag
 Functions packages are needed, though. Insert them **above** the line containing `<<addon-packages>>`:
 
 ```csharp wire file=.aspire/apphost.cs at=<<addon-packages>> pos=above
-#:package Aspire.Hosting.Azure.ServiceBus@13.5.1
-#:package Aspire.Hosting.Azure.Functions@13.5.1
+#:package Aspire.Hosting.Azure.ServiceBus@13.6.5
+#:package Aspire.Hosting.Azure.Functions@13.6.5
 ```
 
 Both are needed even when `Events:Transport` is `local`, because both branches of the transport
 switch are compiled. Restoring them needs no Docker; only running the `azureservicebus` branch does.
 
-If `#:package Aspire.Hosting.PostgreSQL@13.5.1` or `#:package Aspire.Hosting.SqlServer@13.5.1`
+If `#:package Aspire.Hosting.PostgreSQL@13.6.5` or `#:package Aspire.Hosting.SqlServer@13.6.5`
 appears in your `apphost.cs`, the base scaffold was created with a different `--dbProvider` and this
 is the wrong wiring file.
 
