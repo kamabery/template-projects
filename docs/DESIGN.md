@@ -398,3 +398,41 @@ A design system is only as real as the check that notices you left it. In rough 
 
 Note what does *not* work: **bUnit and jsdom render a DOM but compute neither layout nor colour**, so a
 suite built only on them cannot see any of the failures above. Seeing them needs a real browser.
+
+## 9. An app's direction
+
+The template's look is a starting point, not every app's look. A new app, or a new screen whose UI is
+complex, gets a **direction**: a deliberate choice of palette, type and composition made for its
+subject, with the `frontend-design` skill (`/aspire-starter:frontend-design`, shipped in this
+workspace's plugin). Section 3's rules still hold, so the direction works *through* the system, never
+around it.
+
+**What a direction may change:**
+
+- **Token values.** The palette behind `surface`, `brand` and the intents, the radii, the shadows and
+  the motion durations - in both stylesheets, as section 3 requires, with every fill/foreground pair
+  re-measured against WCAG AA.
+- **Type.** The typefaces and the type scale, set once in the token stylesheet.
+- **Composition inside the archetypes.** How a dashboard's tiles and panels are arranged, the density
+  of a list, what leads a detail modal's body.
+
+**What it may not change:** the token *names*, the shared components (a direction restyles them
+through tokens; it does not replace them), and the three archetypes of section 4. A direction that
+needs a new component adds it to the system first (section 5).
+
+**Where it is recorded.** Under this heading, in the app's own copy of this file: one paragraph on
+the subject and the audience the direction answers, then the typefaces, the palette's intent and any
+composition choice a later screen must repeat. Later work reads that paragraph and follows it; it
+does not re-run the skill. A direction kept only in the stylesheet is re-invented by the next page.
+
+**The factory's `- Design:` line.** A spec the AI factory builds may carry one:
+
+- `- Design: prototype I-NNN` - the human approved a prototype for idea `I-NNN` before the specs were
+  written. Build to it: its screens are in the job folder, and its tokens and layout are the
+  direction. Record it here.
+- `- Design: new` - new UI with no prototype. Load `/aspire-starter:frontend-design`, choose a
+  direction within the limits above, and record it here.
+- No line: the direction already recorded here applies, and no skill is needed.
+
+The build says which it did in `build.md`'s `## Design` section, and the factory's UI reviewer
+refuses a build that has no such section or that leaves the prototype.
