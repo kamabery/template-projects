@@ -110,6 +110,26 @@ public sealed class InfraCommandTests : IDisposable
         text.ShouldContain("navigationFallback");
     }
 
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("""{ "routes": [] }""", 1)]
+    [InlineData("""{ "navigationFallback": { "rewrite": "/index.html" } }""", 0)]
+    public void ABlazorStaticWebApp_NeedsANavigationFallbackToo(string? config, int exit)
+    {
+        // J-062: /todos and /authentication/login-callback answered 404 until the service worker was installed.
+        const string Config = "src/ui/blazor/Shop.Blazor.Maui.Web/wwwroot/staticwebapp.config.json";
+        ReadyScaffold();
+        Write("IaC/frontend.blazor-web.tf");
+        Write("src/ui/blazor/Shop.Blazor.Maui.Web/wwwroot/index.html");
+        if (config is not null) Write(Config, config);
+
+        Check().ShouldBe(exit, _output.ToString());
+
+        if (exit == 0) return;
+        _output.ToString().ShouldContain(Config);
+        _output.ToString().ShouldContain("navigationFallback");
+    }
+
     [Fact]
     public void ALocalResourceWithoutItsAzureTwin_NamesTheTwinAndTheFile()
     {

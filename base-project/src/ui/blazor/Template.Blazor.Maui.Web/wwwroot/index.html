@@ -46,6 +46,13 @@
     <!-- The OIDC redirects behind Pages/Authentication.razor. Loaded always and inert until
          Program.cs registers sign-in, which it does only when the API asks for it. -->
     <script src="_content/Microsoft.AspNetCore.Components.WebAssembly.Authentication/AuthenticationService.js"></script>
+    <!-- The library asks the provider's userinfo endpoint for the profile after sign-in, and has no C# option to stop
+         it. Entra's endpoint is Microsoft Graph, which refuses a token issued for this app's API, and the refusal fails
+         the whole sign-in. The id token already carries the name. -->
+    <script>
+        const createUserManager = AuthenticationService.createUserManagerCore;
+        AuthenticationService.createUserManagerCore = settings => createUserManager({ ...settings, loadUserInfo: false });
+    </script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
 
     <!-- Always this filename: the ServiceWorker item in the .csproj swaps the published

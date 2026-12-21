@@ -24,7 +24,8 @@ self.addEventListener('fetch', event => {
 const cacheNamePrefix = 'offline-cache-';
 const cacheName = `${cacheNamePrefix}${self.assetsManifest.version}`;
 const offlineAssetsInclude = [/\.dll$/, /\.pdb$/, /\.wasm/, /\.html/, /\.js$/, /\.json$/, /\.css$/, /\.woff$/, /\.png$/, /\.jpe?g$/, /\.gif$/, /\.ico$/, /\.blat$/, /\.dat$/, /\.webmanifest$/, /\.svg$/];
-const offlineAssetsExclude = [/^service-worker\.js$/, /^service-worker-assets\.js$/];
+// staticwebapp.config.json is read by the Static Web App and never served: precaching it would fail the install.
+const offlineAssetsExclude = [/^service-worker\.js$/, /^service-worker-assets\.js$/, /^staticwebapp\.config\.json$/];
 
 async function onInstall(event) {
     console.info('Service worker: Install');

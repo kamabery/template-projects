@@ -132,6 +132,16 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
         if (Has("IaC/frontend.react.tf") && !Text(SwaConfig).Contains("\"navigationFallback\""))
             findings.Add(new(SwaConfig, "has no navigationFallback, so opening or refreshing a client-side route is a 404 on the Static Web App"));
 
+        // The Blazor host's service worker hides it once installed; a first visit to a deep link is still a 404 (J-062).
+        var blazorUi = Path.Combine(root, "src", "ui", "blazor");
+        if (Has("IaC/frontend.blazor-web.tf") && Directory.Exists(blazorUi))
+            foreach (var host in Directory.GetDirectories(blazorUi, "*.Blazor.Maui.Web"))
+            {
+                var config = $"src/ui/blazor/{Path.GetFileName(host)}/wwwroot/staticwebapp.config.json";
+                if (!Text(config).Contains("\"navigationFallback\""))
+                    findings.Add(new(config, "has no navigationFallback, so opening a client-side route directly is a 404 on the Static Web App"));
+            }
+
         return findings;
     }
 
