@@ -10,6 +10,7 @@ public sealed class AuthLessonsTests
     private static readonly string Auth = File.ReadAllText(RepoPaths.File("base-project/src/ui/react/src/lib/auth.ts"));
     private static readonly string Root = File.ReadAllText(RepoPaths.File("base-project/src/ui/react/src/routes/__root.tsx"));
     private static readonly string BlazorIndex = File.ReadAllText(RepoPaths.File("base-project/src/ui/blazor/Template.Blazor.Maui.Web/wwwroot/index.html"));
+    private static readonly string BlazorSignIn = File.ReadAllText(RepoPaths.File("base-project/src/ui/blazor/Template.Blazor.Maui.Web/Auth/WebSignIn.cs"));
     private static readonly string Skill = File.ReadAllText(RepoPaths.File(".claude/skills/deploy-app/SKILL.md"));
 
     // Any later update to the app clears the URI otherwise, and sign-in fails with AADSTS500011.
@@ -67,6 +68,13 @@ public sealed class AuthLessonsTests
     public void TheApp_AsksTheApiWhoSignedIn()
     {
         Auth.ShouldContain("fetch('/api/me'");
+    }
+
+    // J-062 had to add the call itself: the Blazor host signed in and never told the API.
+    [Fact]
+    public void TheBlazorHost_AsksTheApiWhoSignedIn()
+    {
+        BlazorSignIn.ShouldContain("await _currentUser.SignInStateChangedAsync(");
     }
 
     // Canaries 16 and 24: the link raced the new app with "The application id ... is invalid" (AADB2C,

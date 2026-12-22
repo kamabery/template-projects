@@ -58,6 +58,11 @@ public static class MvvmServiceCollectionExtensions
         // After the resilience handler, so inside it: a retried request asks for its token again.
         configureApi?.Invoke(api);
 
+        // The same address and pipeline (so the same bearer token), for the one call the generated
+        // client cannot make: GET api/me once somebody is signed in. See CurrentUserCheck.
+        var me = services.AddHttpClient<CurrentUserCheck>(client => client.BaseAddress = apiBaseAddress);
+        configureApi?.Invoke(me);
+
         services.TryAddScoped<ISignIn, SignInOff>();
         services.TryAddTransient<IFlagClient, ApiFlagClient>();
 
