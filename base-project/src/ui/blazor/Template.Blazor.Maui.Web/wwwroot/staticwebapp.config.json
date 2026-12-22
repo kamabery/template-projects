@@ -1,0 +1,6 @@
+{
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/_framework/*", "/_content/*", "*.{js,css,map,json,webmanifest,svg,png,ico,txt,woff2}"]
+  }
+}

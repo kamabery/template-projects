@@ -9,6 +9,7 @@ public sealed class AuthLessonsTests
     private static readonly string Wiring = File.ReadAllText(RepoPaths.Wiring("aspire-auth.wiring.md"));
     private static readonly string Auth = File.ReadAllText(RepoPaths.File("base-project/src/ui/react/src/lib/auth.ts"));
     private static readonly string Root = File.ReadAllText(RepoPaths.File("base-project/src/ui/react/src/routes/__root.tsx"));
+    private static readonly string BlazorIndex = File.ReadAllText(RepoPaths.File("base-project/src/ui/blazor/Template.Blazor.Maui.Web/wwwroot/index.html"));
     private static readonly string Skill = File.ReadAllText(RepoPaths.File(".claude/skills/deploy-app/SKILL.md"));
 
     // Any later update to the app clears the URI otherwise, and sign-in fails with AADSTS500011.
@@ -43,6 +44,22 @@ public sealed class AuthLessonsTests
         Auth.ShouldContain("catch (failure)");
         Auth.ShouldContain("Could not reach the sign-in page");
         Root.ShouldContain("Sign-in did not complete");
+    }
+
+    // J-062: the Blazor library's OIDC client asks the provider's userinfo endpoint for the profile after sign-in. Entra's
+    // is Microsoft Graph, which refuses a token issued for this app's API (401), and the whole sign-in then fails with
+    // "There was an error signing in". The id token already carries the name.
+    [Fact]
+    public void TheBlazorHost_DoesNotAskGraphForTheProfile()
+    {
+        var library = BlazorIndex.IndexOf("AuthenticationService.js\"></script>", StringComparison.Ordinal);
+        var off = BlazorIndex.IndexOf("loadUserInfo: false", StringComparison.Ordinal);
+        var app = BlazorIndex.IndexOf("_framework/blazor.webassembly", StringComparison.Ordinal);
+
+        library.ShouldBeGreaterThan(0);
+        off.ShouldBeGreaterThan(library);
+        app.ShouldBeGreaterThan(off);
+        BlazorIndex.ShouldContain("AuthenticationService.createUserManagerCore =");
     }
 
     // The factory's sign-in smoke passes only when the app's own GET /api/me answered 200.
