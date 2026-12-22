@@ -17,11 +17,13 @@ public sealed class WebSignIn : ISignIn, IDisposable
 {
     private readonly NavigationManager _navigation;
     private readonly AuthenticationStateProvider _state;
+    private readonly CurrentUserCheck _currentUser;
 
-    public WebSignIn(NavigationManager navigation, AuthenticationStateProvider state)
+    public WebSignIn(NavigationManager navigation, AuthenticationStateProvider state, CurrentUserCheck currentUser)
     {
         _navigation = navigation;
         _state = state;
+        _currentUser = currentUser;
         _state.AuthenticationStateChanged += OnStateChanged;
         _ = RefreshAsync(_state.GetAuthenticationStateAsync());
     }
@@ -60,6 +62,10 @@ public sealed class WebSignIn : ISignIn, IDisposable
             ? user.FindFirst("name")?.Value ?? user.FindFirst("preferred_username")?.Value ?? user.Identity.Name
             : null;
         Changed?.Invoke();
+
+        // Right after the login callback and on a later load with a stored session alike: asks the
+        // API who this is, with the token, once per sign-in. It never throws.
+        await _currentUser.SignInStateChangedAsync(user.Identity?.IsAuthenticated == true);
     }
 
     public void Dispose() => _state.AuthenticationStateChanged -= OnStateChanged;

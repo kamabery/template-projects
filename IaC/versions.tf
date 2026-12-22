@@ -36,5 +36,13 @@ terraform {
       source  = "microsoft/msgraph"
       version = "~> 0.6"
     }
+
+    # Used only by the storage module under database-none and the events add-on. Declared here so the
+    # one committed .terraform.lock.hcl is right for every scaffold: without it, `terraform init` in a
+    # scaffold that has neither removes the entry, and leaves the checkout dirty.
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
   }
 }
