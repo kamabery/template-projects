@@ -21,7 +21,7 @@ namespace template.api.Startup;
 /// <para>
 /// Writes are protected by convention rather than by an attribute on each action, so an endpoint a
 /// scaffold adds later is covered without anyone remembering to. A write that must stay open - the
-/// Development harness - opts out with <c>[AllowAnonymous]</c>.
+/// Development harness, the browser telemetry relay - opts out with <c>[AllowAnonymous]</c>.
 /// </para>
 /// <para>
 /// Settings: <c>Auth:Authority</c> (the issuer), <c>Auth:Audience</c> (what the access token's
