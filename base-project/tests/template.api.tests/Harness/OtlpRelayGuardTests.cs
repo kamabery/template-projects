@@ -49,6 +49,20 @@ public sealed class OtlpRelayGuardTests : IAsyncLifetime
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData(TracesPath, EmptyTraces)]
+    [InlineData("/otel/v1/logs", """{"resourceLogs":[]}""")]
+    public async Task WithSignInOn_ASignedOutPageIsStillAccepted(string path, string json)
+    {
+        using var client = Configured()
+            .WithWebHostBuilder(builder => builder.UseSetting("Auth:Authority", "https://login.example.test/realms/app"))
+            .CreateClient();
+
+        var response = await client.SendAsync(Post(path, json, SameOrigin));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task AnAllowedOrigin_IsAccepted()
     {

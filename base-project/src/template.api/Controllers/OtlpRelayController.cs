@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using template.api.Startup;
@@ -12,7 +13,8 @@ namespace template.api.Controllers;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Anonymous, with or without the auth add-on, so a signed-out page still reports its errors. What
+/// Anonymous, with or without the auth add-on, so a signed-out page still reports its errors. That takes
+/// <c>[AllowAnonymous]</c>: AuthConfigurator puts every write behind sign-in once an authority is set. What
 /// keeps it a telemetry path rather than an open write into Application Insights: it exists only
 /// when Application Insights is configured, takes traces and logs only (no metrics route), JSON only,
 /// 64 KB at most, from this app's own pages (<see cref="BrowserOriginGuard"/>), at
@@ -24,6 +26,7 @@ namespace template.api.Controllers;
 /// </para>
 /// </remarks>
 [ApiController]
+[AllowAnonymous]
 [Route("otel/v1")]
 [ApiExplorerSettings(IgnoreApi = true)]
 [EnableRateLimiting(OtlpRelayConfigurator.RateLimitPolicy)]
