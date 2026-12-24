@@ -53,6 +53,15 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
     [GeneratedRegex(@"^\s*production\s*=\s*true\b", RegexOptions.Multiline)]
     private static partial Regex ProductionOptIn();
 
+    [GeneratedRegex("""createFileRoute\(\s*['"]([^'"]*)['"]""")]
+    private static partial Regex ReactRoute();
+
+    [GeneratedRegex("""^\s*@page\s+"([^"]*)["]""", RegexOptions.Multiline)]
+    private static partial Regex BlazorPage();
+
+    [GeneratedRegex("""output\s+"(\w+)"\s*\{[^}]*?^\s*value\s*=\s*"([^"]*)["]""", RegexOptions.Multiline)]
+    private static partial Regex LiteralOutput();
+
     private static bool OptsIntoProduction(string root) =>
         File.Exists(Path.Combine(root, "IaC/envs/prod.tfvars")) && ProductionOptIn().IsMatch(File.ReadAllText(Path.Combine(root, "IaC/envs/prod.tfvars")));
 
@@ -142,8 +151,43 @@ internal sealed partial class InfraCommand(ITemplateRunner runner, TextWriter ou
                     findings.Add(new(config, "has no navigationFallback, so opening a client-side route directly is a 404 on the Static Web App"));
             }
 
+        findings.AddRange(TracePage(root, Text("IaC/outputs.tf")));
         return findings;
     }
+
+    /// <summary>
+    /// The factory's telemetry check opens <c>trace_page_path</c> on every preview and follows its call for
+    /// <c>trace_resource</c>. A job that moved the page left the check on a "Page not found" (J-068).
+    /// </summary>
+    private static IEnumerable<InfraFinding> TracePage(string root, string hcl)
+    {
+        string? Output(string name) => LiteralOutput().Matches(hcl).FirstOrDefault(m => m.Groups[1].Value == name)?.Groups[2].Value;
+
+        // An expression, or an older scaffold without the output, is not judged.
+        if (Output("trace_page_path") is not { Length: > 0 } page || page.Contains('$')) yield break;
+
+        // The preview's front end is React when there is one.
+        var react = Routes(Path.Combine(root, "src", "ui", "react", "src", "routes"), "*.tsx", ReactRoute());
+        var routes = react.Count > 0 ? react : Routes(Path.Combine(root, "src", "ui", "blazor"), "*.razor", BlazorPage());
+        if (routes.Count == 0) yield break;
+
+        if (!routes.Any(route => Answers(route, page)))
+            yield return new("IaC/outputs.tf", $"trace_page_path is \"{page}\", which no {(react.Count > 0 ? "React route" : "Blazor page")} answers; name the page that lists the resource, and the resource in trace_resource");
+        else if (Segments(page).Length == 0 && string.IsNullOrEmpty(Output("trace_resource")))
+            yield return new("IaC/outputs.tf", "trace_page_path is \"/\", which names no API resource; add a trace_resource output with the one it reads");
+    }
+
+    private static List<string> Routes(string directory, string pattern, Regex route) => !Directory.Exists(directory) ? [] :
+        [.. Directory.EnumerateFiles(directory, pattern, SearchOption.AllDirectories).SelectMany(f => route.Matches(File.ReadAllText(f))).Select(m => m.Groups[1].Value)];
+
+    // TanStack's pathless segments (_layout) are not in the address; $id and {id:int} answer any one segment.
+    private static bool Answers(string route, string page)
+    {
+        var (want, have) = (Segments(page), Segments(route).Where(s => s[0] != '_').ToArray());
+        return want.Length == have.Length && want.Zip(have).All(p => p.Second[0] is '$' or '{' || p.First.Equals(p.Second, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string[] Segments(string path) => path.Split('?', '#')[0].Split('/', StringSplitOptions.RemoveEmptyEntries);
 
     public int Adopt(string startDirectory)
     {

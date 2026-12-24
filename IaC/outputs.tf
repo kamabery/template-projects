@@ -97,3 +97,8 @@ output "trace_page_path" {
   description = "The resource page. Loading it makes the read the factory's telemetry check traces: page load, fetch, API request, database call."
   value       = "/widgets"
 }
+
+output "trace_resource" {
+  description = "The API resource that page reads (GET /api/<it>). A page that moves, to / say, changes trace_page_path and keeps this."
+  value       = "Widgets"
+}
