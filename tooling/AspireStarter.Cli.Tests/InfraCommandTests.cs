@@ -130,6 +130,69 @@ public sealed class InfraCommandTests : IDisposable
         _output.ToString().ShouldContain("navigationFallback");
     }
 
+    private void TracePage(string path, string? resource = null) => Write("IaC/outputs.tf",
+        "output \"trace_page_path\" {\n  description = \"The page.\"\n  value       = \"" + path + "\"\n}\n"
+        + (resource is null ? "" : "\noutput \"trace_resource\" {\n  value = \"" + resource + "\"\n}\n"));
+
+    [Theory]
+    [InlineData("/products", 0)]
+    [InlineData("/products/", 0)]
+    [InlineData("/board/42", 0)]
+    [InlineData("/reports", 0)]
+    [InlineData("/tasks", 1)]
+    [InlineData("/products/new", 1)]
+    public void TheTracePage_NeedsAReactRouteThatAnswersIt(string page, int exit)
+    {
+        // J-068 moved its list to / and deleted the /tasks route that the factory's telemetry check opens.
+        ReadyScaffold();
+        Write("src/ui/react/src/routes/index.tsx", "export const Route = createFileRoute('/')({})");
+        Write("src/ui/react/src/routes/products.tsx", "export const Route = createFileRoute('/products')({})");
+        Write("src/ui/react/src/routes/board.$id.tsx", "export const Route = createFileRoute('/board/$id')({})");
+        Write("src/ui/react/src/routes/_signed-in/reports.tsx", "export const Route = createFileRoute(\"/_signed-in/reports/\")({})");
+        TracePage(page, "Products");
+
+        Check().ShouldBe(exit, _output.ToString());
+        if (exit == 1) _output.ToString().ShouldContain($"IaC/outputs.tf  trace_page_path is \"{page}\", which no React route answers");
+    }
+
+    [Theory]
+    [InlineData("/products", 0)]
+    [InlineData("/board/42", 0)]
+    [InlineData("/tasks", 1)]
+    public void TheTracePage_WithoutReact_NeedsABlazorPageThatAnswersIt(string page, int exit)
+    {
+        ReadyScaffold();
+        Write("src/ui/blazor/Shop.Blazor.Maui.Pages/Pages/Products.razor", "@page \"/products\"\n<h1>Products</h1>");
+        Write("src/ui/blazor/Shop.Blazor.Maui.Pages/Pages/Board.razor", "@page \"/board/{id:int}\"\n");
+        TracePage(page, "Products");
+
+        Check().ShouldBe(exit, _output.ToString());
+        if (exit == 1) _output.ToString().ShouldContain("which no Blazor page answers");
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData("", 1)]
+    [InlineData("Tasks", 0)]
+    public void ATracePageOfRoot_NeedsItsResourceNamed(string? resource, int exit)
+    {
+        ReadyScaffold();
+        Write("src/ui/react/src/routes/index.tsx", "export const Route = createFileRoute('/')({})");
+        TracePage("/", resource);
+
+        Check().ShouldBe(exit, _output.ToString());
+        if (exit == 1) _output.ToString().ShouldContain("trace_resource");
+    }
+
+    [Fact]
+    public void AScaffoldWithNoFrontEnd_HasNoTracePageToAnswer()
+    {
+        ReadyScaffold();
+        TracePage("/products");
+
+        Check().ShouldBe(0, _output.ToString());
+    }
+
     [Fact]
     public void ALocalResourceWithoutItsAzureTwin_NamesTheTwinAndTheFile()
     {

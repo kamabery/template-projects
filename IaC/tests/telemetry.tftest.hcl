@@ -181,6 +181,10 @@ run "the_proof_outputs_are_set" {
     condition     = startswith(output.trace_page_path, "/")
     error_message = "trace_page_path is a path the check appends to the frontend URL."
   }
+  assert {
+    condition     = can(regex("^[A-Za-z0-9_-]+$", output.trace_resource))
+    error_message = "trace_resource is one path segment: the API resource the trace page reads."
+  }
 }
 
 # KQL reserves words such as last and count, and a query that names a column after one does not parse:
