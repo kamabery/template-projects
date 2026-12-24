@@ -192,6 +192,9 @@ resource "azuread_application" "spa" {
 resource "azuread_application_identifier_uri" "spa" {
   application_id = azuread_application.spa.id
   identifier_uri = "api://${azuread_application.spa.client_id}"
+
+  # Destroyed before the service principal, not beside it: Entra answers 404 for the app while that goes.
+  depends_on = [azuread_service_principal.spa]
 }
 
 resource "azuread_service_principal" "spa" {
