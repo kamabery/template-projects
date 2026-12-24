@@ -6,4 +6,7 @@ resource "azuread_application_redirect_uris" "react" {
   application_id = azuread_application.spa.id
   type           = "SPA"
   redirect_uris  = ["${local.react_url}/"]
+
+  # Destroyed before the service principal, not beside it: Entra answers 404 for the app while that goes.
+  depends_on = [azuread_service_principal.spa]
 }
