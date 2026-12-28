@@ -28,7 +28,10 @@ var apiBaseAddress = builder.Configuration["ApiBaseAddress"]
 // Sign-in only when the API asks for it (GET /auth/config). Registered before AddSharedProviders,
 // which otherwise registers SignInOff for the layout. Scopes come from the API too, so the access
 // token's audience is whatever that environment's API expects.
-var auth = await AuthSettings.FetchAsync(new Uri(apiBaseAddress));
+// A deployed API may be scaled to zero, so it gets a minute to wake; in Development it is asked once.
+var auth = await AuthSettings.FetchAsync(
+    new Uri(apiBaseAddress),
+    builder.HostEnvironment.IsDevelopment() ? TimeSpan.Zero : TimeSpan.FromMinutes(1));
 if (auth.Enabled)
 {
     builder.Services.AddOidcAuthentication(options =>

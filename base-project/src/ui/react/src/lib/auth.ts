@@ -15,8 +15,8 @@ import { Store, useStore } from '@tanstack/react-store'
 import { ErrorResponse, UserManager, WebStorageStateStore } from 'oidc-client-ts'
 import type { User } from 'oidc-client-ts'
 import type { components } from './api.generated'
+import { fetchAuthConfig, sayWaking } from './authConfig'
 
-type AuthConfig = components['schemas']['AuthConfig']
 type CurrentUser = components['schemas']['CurrentUser']
 
 interface AuthState {
@@ -37,21 +37,12 @@ let manager: UserManager | null = null
 /**
  * Reads the API's auth config and, when the URL is the provider's redirect
  * back, completes the sign-in. Never throws: an API that cannot be reached
- * leaves auth off and the app usable for reads.
+ * leaves auth off and the app usable for reads, once it has had a minute to
+ * wake. In dev it is asked once: the AppHost has started it already.
  */
 export async function initAuth(): Promise<void> {
-  let config: AuthConfig
-  try {
-    const response = await fetch('/api/auth/config', {
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok) return
-    config = (await response.json()) as AuthConfig
-  } catch {
-    return
-  }
-
-  if (!config.enabled || !config.authority || !config.clientId) return
+  const config = await fetchAuthConfig({ waitMs: import.meta.env.DEV ? 0 : 60_000, onWaiting: sayWaking })
+  if (!config?.enabled || !config.authority || !config.clientId) return
 
   const origin = window.location.origin
   manager = new UserManager({

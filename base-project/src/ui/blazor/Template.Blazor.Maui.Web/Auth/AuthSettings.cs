@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Template.Blazor.Maui.Pages.Auth;
 
 namespace Template.Blazor.Maui.Web.Auth;
 
@@ -16,11 +17,17 @@ public sealed record AuthSettings(bool Enabled, string? Authority, string? Clien
     private static readonly AuthSettings Off = new(false, null, null, null);
 
     /// <summary>Never throws: an API that cannot be reached leaves sign-in off and reads working.</summary>
-    public static async Task<AuthSettings> FetchAsync(Uri apiBaseAddress, CancellationToken cancellationToken = default)
+    /// <param name="apiBaseAddress">Where the API is.</param>
+    /// <param name="wait">How long an API that scaled to zero has to wake.</param>
+    /// <param name="cancellationToken">Stops asking.</param>
+    public static async Task<AuthSettings> FetchAsync(Uri apiBaseAddress, TimeSpan wait, CancellationToken cancellationToken = default)
     {
         try
         {
-            using var client = new HttpClient { BaseAddress = apiBaseAddress };
+            using var client = new HttpClient(new WakingApiHandler(wait, TimeSpan.FromSeconds(2)) { InnerHandler = new HttpClientHandler() })
+            {
+                BaseAddress = apiBaseAddress,
+            };
 
             var settings = await client.GetFromJsonAsync<AuthSettings>("auth/config", cancellationToken).ConfigureAwait(false);
 
