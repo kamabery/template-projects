@@ -230,7 +230,7 @@ resource "msgraph_resource_action" "user_flow_link" {
   }
 
   timeouts {
-    create = "20m"
+    create = "5m"
   }
 
   depends_on = [azuread_service_principal.spa, azuread_application_identifier_uri.spa]
