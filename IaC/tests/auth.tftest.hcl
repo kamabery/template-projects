@@ -55,6 +55,16 @@ run "points_at_the_external_tenant" {
   }
 }
 
+# It takes seconds (5 to 22 in 27 runs). Canary 64 hung here for the 20 minutes it was once allowed.
+run "gives_up_on_the_user_flow_link_after_five_minutes" {
+  command = plan
+
+  assert {
+    condition     = msgraph_resource_action.user_flow_link.timeouts.create == "5m"
+    error_message = "The user flow link must stop after 5 minutes."
+  }
+}
+
 run "asks_for_the_scope_by_client_id" {
   command = plan
 
