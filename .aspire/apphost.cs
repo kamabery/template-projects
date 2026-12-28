@@ -153,7 +153,8 @@ else
 // starts nothing, so the sqlite branch still needs no Docker; "azurite" runs a flags table on the
 // Azurite emulator and `flags register` against it before the API starts, so local runs read real
 // rows that you can edit (Azure Storage Explorer) and see within the API's 30 s cache.
-api.WithEnvironment("Flags__Environment", "dev");
+// Flags:Environment picks the rows: "dev", or "preview", where a new flag is on (ai-factory runs a job's app that way).
+api.WithEnvironment("Flags__Environment", builder.Configuration["Flags:Environment"] ?? "dev");
 var flagStore = builder.Configuration["Flags:Store"] ?? "manifest";
 if (flagStore.Equals("azurite", StringComparison.OrdinalIgnoreCase))
 {

@@ -22,8 +22,8 @@ public sealed class FlagTelemetryTests(AppHostFixture app)
 
         var evaluation = await EvaluationAsync("widgets.low-stock-filter");
 
-        evaluation["feature_flag.result.value"].ShouldBe("false");
-        evaluation["feature_flag.result.variant"].ShouldBe("off");
+        evaluation["feature_flag.result.value"].ShouldBe("true");
+        evaluation["feature_flag.result.variant"].ShouldBe("on");
         evaluation["feature_flag.provider.name"].ShouldBe("table");
     }
 

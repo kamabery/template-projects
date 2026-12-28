@@ -829,7 +829,8 @@ and ships in every scaffold. The non-obvious parts:
 - **`flags register` is the API run with a verb** (`Program.cs` checks `FlagsCommand.Is(args)` before
   the builder). It adds missing rows (`preview` on, the rest at the default) and never changes one.
 - **`Flags:Store=azurite` is opt-in**, so a SQLite scaffold still needs no Docker. The AppHost
-  tests turn it on.
+  tests turn it on, with `Flags:Environment=preview` (the default is `dev`), where a new flag is on; ai-factory runs a
+  job's app the same way before it deploys, and skips a flagged feature in an app whose AppHost cannot.
 - `TraceEnricherHook` puts a `feature_flag.evaluation` event on the request span; `aspire otel traces`
   prints no span events, so `FlagTelemetryTests` reads `aspire export`.
 - The sample flag `widgets.low-stock-filter` follows `--resource` like every other `Widget` string.
