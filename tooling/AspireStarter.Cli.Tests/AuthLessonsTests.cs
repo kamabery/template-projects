@@ -20,6 +20,20 @@ public sealed class AuthLessonsTests
         Entra.ShouldContain("ignore_changes = [single_page_application, identifier_uris]");
     }
 
+    // Terraform destroys in reverse: with this, both URI settings are gone before the service principal starts to go.
+    // Side by side, Entra answered the second one "404 Request_ResourceNotFound" in 5 of 12 teardowns (J-068).
+    [Theory]
+    [InlineData("IaC/auth.entra-external.tf", "resource \"azuread_application_identifier_uri\" \"spa\"")]
+    [InlineData("IaC/auth.redirects.react.tf", "resource \"azuread_application_redirect_uris\" \"react\"")]
+    [InlineData("IaC/auth.redirects.blazor-web.tf", "resource \"azuread_application_redirect_uris\" \"blazor_web\"")]
+    public void TheAppsUris_AreRemoved_BeforeItsServicePrincipal(string file, string resource)
+    {
+        var tf = File.ReadAllText(RepoPaths.File(file)).ReplaceLineEndings("\n");
+        var block = tf[tf.IndexOf(resource, StringComparison.Ordinal)..];
+
+        block[..block.IndexOf("\n}", StringComparison.Ordinal)].ShouldContain("depends_on = [azuread_service_principal.spa]");
+    }
+
     // Entra External ID puts email in a token only as a configured optional claim.
     [Fact]
     public void TheApp_AsksForTheEmailClaim_InBothTokens()

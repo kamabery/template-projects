@@ -10,4 +10,7 @@ resource "azuread_application_redirect_uris" "blazor_web" {
     "${local.blazor_web_url}/authentication/login-callback",
     "${local.blazor_web_url}/authentication/logout-callback",
   ]
+
+  # Destroyed before the service principal, not beside it: Entra answers 404 for the app while that goes.
+  depends_on = [azuread_service_principal.spa]
 }
