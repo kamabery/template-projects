@@ -25,6 +25,9 @@ resource "azurerm_container_app" "events" {
   revision_mode                = "Single"
   tags                         = local.tags
 
+  # The image is pulled as soon as the app is created, so its identity must hold AcrPull by then (J-070).
+  depends_on = [azurerm_role_assignment.acr_pull]
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.app.id]
