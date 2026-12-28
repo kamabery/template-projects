@@ -91,7 +91,7 @@ With a store, the value is a row in one Azure Table that every environment share
 Docker. To run the real table on Azurite instead, set `Flags:Store` to `azurite` in
 `.aspire/appsettings.json` (or `Flags__Store=azurite` in the environment). The AppHost then starts the
 emulator, runs `flags register` against it, and starts the API once that has finished. The API reads the
-`dev` rows.
+`dev` rows, or those `Flags:Environment` names: with `preview` a new flag is on, as it is in a preview.
 
 ## In Azure
 
