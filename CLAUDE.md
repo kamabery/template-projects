@@ -87,6 +87,12 @@ For multi-step tasks, state a brief plan:
 Strong success criteria let you loop independently. Weak criteria ("make it work") require
 constant clarification.
 
+**Before a PR, review the branch** with `/code-review medium main...HEAD`, telling it to go through
+every item `factory checklist` prints as well (ai-factory's CLI; without it, review without the
+list). Fix what one person using a scaffolded app normally would hit, and say in the PR what you
+left. The factory does not deep-review a new app's first job, because that code is this repo's, so
+this is the only place it gets that review (ai-factory spec 44).
+
 ---
 
 ## Project-Specific Guidelines
