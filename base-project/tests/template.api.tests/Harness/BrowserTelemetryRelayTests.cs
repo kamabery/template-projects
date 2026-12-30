@@ -157,6 +157,85 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
         var log = _logs.Records.ShouldHaveSingleItem();
         log.Attributes["entity.type"].ShouldBe("Widget");
         log.Attributes["entity.id"].ShouldBe("42");
+        log.Attributes[BrowserTelemetryRelay.SourceAttribute].ShouldBe(BrowserTelemetryRelay.SourceValue);
+    }
+
+    [Theory]
+    [InlineData("enduser.id")]
+    [InlineData("@enduser.id")]
+    [InlineData("$enduser.id")]
+    [InlineData("@$enduser.id")]
+    [InlineData("EndUser.Id")]
+    [InlineData("enduser.role")]
+    public void Span_DropsACallersEnduserAttributes(string name)
+    {
+        _relay.RelaySpans(Json(SpanWith($$$"""
+            {"key":"{{{name}}}","value":{"stringValue":"someone-else"}},
+            {"key":"entity.id","value":{"stringValue":"42"}}
+            """)));
+
+        var span = _spans.ShouldHaveSingleItem();
+        span.TagObjects.Select(tag => tag.Key).ShouldBe(["entity.id", BrowserTelemetryRelay.SourceAttribute]);
+        span.GetTagItem("entity.id").ShouldBe("42");
+    }
+
+    [Fact]
+    public void Span_CannotClaimAnotherSource()
+    {
+        // Twice, because SetTag replaces only the first of two tags with the same name.
+        _relay.RelaySpans(Json(SpanWith("""
+            {"key":"relay.source","value":{"stringValue":"api"}},
+            {"key":"relay.source","value":{"stringValue":"api"}}
+            """)));
+
+        _spans.ShouldHaveSingleItem().TagObjects
+            .ShouldBe([new(BrowserTelemetryRelay.SourceAttribute, BrowserTelemetryRelay.SourceValue)]);
+    }
+
+    [Fact]
+    public void Span_WithUppercaseIds_StaysInItsTrace()
+    {
+        // OTLP/JSON ids are case-insensitive hex; .NET's are lowercase only.
+        _relay.RelaySpans(Json(Spans(("click", TraceId.ToUpperInvariant(), SpanId.ToUpperInvariant(), ParentSpanId.ToUpperInvariant()))));
+
+        var span = _spans.ShouldHaveSingleItem();
+        span.TraceId.ToHexString().ShouldBe(TraceId);
+        span.ParentSpanId.ToHexString().ShouldBe(ParentSpanId);
+    }
+
+    [Fact]
+    public void AWrongShapedItem_RelaysNothingFromItsBatch()
+    {
+        const string valid = """{"severityNumber":17,"body":{"stringValue":"x"}}""";
+        const string wrong = """{"severityNumber":17,"attributes":[{"key":"a","value":{"stringValue":5}}]}""";
+        var validSpan = $$"""{"traceId":"{{TraceId}}","spanId":"{{SpanId}}","startTimeUnixNano":"{{StartNanos}}"}""";
+
+        Should.Throw<JsonException>(() => _relay.RelaySpans(Json(
+            $$"""{"resourceSpans":[{"scopeSpans":[{"spans":[{{validSpan}},{{wrong}}]}]}]}""")));
+        Should.Throw<JsonException>(() => _relay.RelayLogs(Json(
+            $$"""{"resourceLogs":[{"scopeLogs":[{"logRecords":[{{valid}},{{wrong}}]}]}]}""")));
+
+        _spans.ShouldBeEmpty();
+        _logs.Records.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("stringValue")]
+    [InlineData("doubleValue")]
+    public void ANullAttributeValue_IsNotRefused(string valueName)
+    {
+        var attributes = $$$"""{"key":"ratio","value":{"{{{valueName}}}":null}},{"key":"kept","value":{"stringValue":"yes"}}""";
+
+        _relay.RelaySpans(Json(SpanWith(attributes)));
+        _relay.RelayLogs(Json(
+            """{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"severityNumber":17,"attributes":[""" + attributes + "]}]}]}]}"));
+
+        var span = _spans.ShouldHaveSingleItem();
+        span.GetTagItem("ratio").ShouldBeNull();
+        span.GetTagItem("kept").ShouldBe("yes");
+        var log = _logs.Records.ShouldHaveSingleItem();
+        log.Attributes.GetValueOrDefault("ratio").ShouldBeNull();
+        log.Attributes["kept"].ShouldBe("yes");
     }
 
     [Theory]
@@ -183,6 +262,10 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
 
         return """{"resourceSpans":[{"scopeSpans":[{"spans":[""" + string.Join(",", items) + "]}]}]}";
     }
+
+    private static string SpanWith(string attributes) =>
+        $$"""{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"{{TraceId}}","spanId":"{{SpanId}}","startTimeUnixNano":"{{StartNanos}}","attributes":["""
+        + attributes + "]}]}]}]}";
 
     private static JsonElement Json(string json)
     {
