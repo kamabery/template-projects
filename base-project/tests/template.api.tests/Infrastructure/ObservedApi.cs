@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry.Logs;
@@ -19,13 +21,27 @@ public sealed class ObservedApi : IAsyncDisposable
     private readonly ApiFactory _root = new();
     private readonly WebApplicationFactory<Program> _factory;
 
-    public ObservedApi(bool withClaims = false, params (string Key, string Value)[] settings)
+    /// <param name="withClaims">Sign requests in from <see cref="ClaimsAuthHandler.ClaimsHeader"/>.</param>
+    /// <param name="withRelay">Turn the browser telemetry relay on.</param>
+    /// <param name="settings">Host settings, applied before the application configures itself.</param>
+    public ObservedApi(bool withClaims = false, bool withRelay = false, params (string Key, string Value)[] settings)
     {
         _factory = _root.WithWebHostBuilder(builder =>
         {
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
+            }
+
+            if (withRelay)
+            {
+                // Not UseSetting: that lands before AddServiceDefaults and would start the Azure Monitor
+                // exporter. Here only the relay's own check, made per request, sees it.
+                builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["APPLICATIONINSIGHTS_CONNECTION_STRING"] = "InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=https://localhost/",
+                    }));
             }
 
             builder.ConfigureTestServices(services =>

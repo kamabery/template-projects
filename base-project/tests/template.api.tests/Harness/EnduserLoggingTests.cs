@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text;
 using template.api.tests.Infrastructure;
 
 namespace template.api.tests.Harness;
@@ -20,7 +22,7 @@ public sealed class EnduserLoggingTests : IAsyncLifetime
 
     public Task InitializeAsync()
     {
-        _api = new ObservedApi(withClaims: true);
+        _api = new ObservedApi(withClaims: true, withRelay: true);
         return Task.CompletedTask;
     }
 
@@ -63,6 +65,53 @@ public sealed class EnduserLoggingTests : IAsyncLifetime
             .SelectMany(r => r.Attributes.Values)
             .Select(v => v?.ToString() ?? string.Empty)
             .ShouldNotContain(v => v.Contains(Name) || v.Contains(Email) || v.Contains(Upn));
+    }
+
+    // Serilog strips one leading @ or $ from an attribute's name, so all three names below would be
+    // logged as enduser.id. That is why these go through the real API and not a stand-in logger.
+    [Theory]
+    [InlineData("enduser.id")]
+    [InlineData("@enduser.id")]
+    [InlineData("$enduser.id")]
+    public async Task ARelayedLog_NeverCarriesACallersEnduserId(string forgedName)
+    {
+        var record = await RelayLogAsync(forgedName, claims: null);
+
+        record.Attributes.ShouldNotContainKey("enduser.id");
+        record.Attributes["entity.id"].ShouldBe("42");
+    }
+
+    [Theory]
+    [InlineData("enduser.id")]
+    [InlineData("@enduser.id")]
+    [InlineData("$enduser.id")]
+    public async Task ASignedInRelayedLog_CarriesTheTokensId(string forgedName)
+    {
+        var record = await RelayLogAsync(forgedName, $"oid={Oid};sub={Sub}");
+
+        record.Attributes["enduser.id"].ShouldBe(Oid);
+        record.Attributes["entity.id"].ShouldBe("42");
+    }
+
+    private async Task<CapturedLog> RelayLogAsync(string forgedName, string? claims)
+    {
+        var marker = Guid.NewGuid().ToString("N");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/otel/v1/logs")
+        {
+            Content = new StringContent($$$"""
+                {"resourceLogs":[{"scopeLogs":[{"logRecords":[{"severityNumber":17,"body":{"stringValue":"Loading failed"},
+                  "attributes":[{"key":"{{{forgedName}}}","value":{"stringValue":"someone-else"}},
+                    {"key":"entity.id","value":{"stringValue":"42"}},
+                    {"key":"Marker","value":{"stringValue":"{{{marker}}}"}}]}]}]}]}
+                """, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        if (claims is not null) request.Headers.Add(ClaimsAuthHandler.ClaimsHeader, claims);
+
+        var response = await _api.Client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        return _api.LogWith("Marker", marker);
     }
 
     private async Task<(CapturedLog Record, System.Diagnostics.Activity Span)> ProbeAsync(string? claims)

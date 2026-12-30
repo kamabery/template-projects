@@ -74,19 +74,15 @@ public sealed class OtlpRelayController(BrowserTelemetryRelay relay, IConfigurat
             body.Write(buffer, 0, read);
         }
 
-        JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(body.ToArray());
+            using var document = JsonDocument.Parse(body.ToArray());
+            relayTo(document.RootElement);
         }
         catch (JsonException)
         {
+            // Not JSON, or not the shape of OTLP: the relay reads it all before passing any of it on.
             return BadRequest();
-        }
-
-        using (document)
-        {
-            relayTo(document.RootElement);
         }
 
         // An empty ExportServiceResponse: everything was accepted.

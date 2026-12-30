@@ -17,6 +17,7 @@ public sealed class OtlpRelayGuardTests : IAsyncLifetime
 {
     private const string AllowedOrigin = "https://wasm.example.test";
     private const string TracesPath = "/otel/v1/traces";
+    private const string LogsPath = "/otel/v1/logs";
     private const string EmptyTraces = """{"resourceSpans":[]}""";
 
     private ApiFactory _factory = null!;
@@ -140,6 +141,40 @@ public sealed class OtlpRelayGuardTests : IAsyncLifetime
         using var client = Configured().CreateClient();
 
         var response = await client.SendAsync(Post(TracesPath, "{not json", SameOrigin));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    // The log records are Debug, below the API's level: a shape is refused whether or not it would
+    // have been written.
+    [Theory]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":{"stringValue":5}}]}""")]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":{"doubleValue":"1.5"}}]}""")]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":{"stringValue":"\ud800"}}]}""")]
+    [InlineData(TracesPath, """{"attributes":["a"]}""")]
+    [InlineData(TracesPath, """{"attributes":{"a":1}}""")]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":"b"}]}""")]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":{"intValue":"abc"}}]}""")]
+    [InlineData(TracesPath, """{"attributes":[{"key":"a","value":{"boolValue":"true"}}]}""")]
+    [InlineData(TracesPath, """{"name":"\ud800"}""")]
+    [InlineData(TracesPath, """{"\ud800padding-to-a-long-name":1}""")]
+    [InlineData(TracesPath, """{"status":2}""")]
+    [InlineData(TracesPath, """{"status":"error"}""")]
+    [InlineData(TracesPath, "5")]
+    [InlineData(LogsPath, """{"severityNumber":5,"attributes":[{"key":"a","value":{"stringValue":5}}]}""")]
+    [InlineData(LogsPath, """{"severityNumber":5,"attributes":[{"key":"a","value":{"doubleValue":"1.5"}}]}""")]
+    [InlineData(LogsPath, """{"severityNumber":5,"attributes":[{"key":"a","value":{"stringValue":"\ud800"}}]}""")]
+    [InlineData(LogsPath, """{"severityNumber":5,"attributes":["a"]}""")]
+    [InlineData(LogsPath, """{"severityNumber":5,"body":{"stringValue":5}}""")]
+    [InlineData(LogsPath, "5")]
+    public async Task WrongShapedOtlp_IsABadRequest(string path, string item)
+    {
+        using var client = Configured().CreateClient();
+        var json = path == TracesPath
+            ? """{"resourceSpans":[{"scopeSpans":[{"spans":[""" + item + "]}]}]}"
+            : """{"resourceLogs":[{"scopeLogs":[{"logRecords":[""" + item + "]}]}]}";
+
+        var response = await client.SendAsync(Post(path, json, SameOrigin));
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
