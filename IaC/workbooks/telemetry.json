@@ -196,7 +196,7 @@
       "name": "entity-history",
       "content": {
         "version": "KqlItem/1.0",
-        "query": "union traces, requests, dependencies, exceptions\n| where tostring(customDimensions[\"entity.type\"]) == \"{EntityType}\"\n    and (\"{EntityId}\" == \"\" or tostring(customDimensions[\"entity.id\"]) == \"{EntityId}\")\n| project timestamp, itemType, entityId = tostring(customDimensions[\"entity.id\"]),\n          detail = coalesce(message, name, outerMessage), severityLevel, resultCode,\n          trace_id = coalesce(tostring(customDimensions[\"trace_id\"]), operation_Id), operation_Id,\n          enduser = coalesce(tostring(customDimensions[\"enduser.id\"]), user_AuthenticatedId)\n| order by timestamp desc\n| take 200",
+        "query": "union traces, requests, dependencies, exceptions\n| where tostring(customDimensions[\"entity.type\"]) == \"{EntityType}\"\n    and (\"{EntityId}\" == \"\" or tostring(customDimensions[\"entity.id\"]) == \"{EntityId}\")\n| project timestamp, itemType, entityId = tostring(customDimensions[\"entity.id\"]),\n          relayed = tostring(customDimensions[\"relay.source\"]),\n          detail = coalesce(message, name, outerMessage), severityLevel, resultCode,\n          trace_id = coalesce(tostring(customDimensions[\"trace_id\"]), operation_Id), operation_Id,\n          enduser = coalesce(tostring(customDimensions[\"enduser.id\"]), user_AuthenticatedId)\n| order by timestamp desc\n| take 200",
         "size": 0,
         "timeContextFromParameter": "TimeRange",
         "queryType": 0,

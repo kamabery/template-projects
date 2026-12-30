@@ -22,7 +22,10 @@ namespace template.api.Telemetry;
 /// Serilog's levels, sinks and enrichers like any other log. The browser's trace and span ids are
 /// made current while each is written, which is where the log pipeline reads them from.
 /// </para>
-/// <para>Everything relayed carries <see cref="SourceAttribute"/> = <see cref="SourceValue"/>.</para>
+/// <para>
+/// Everything relayed carries <see cref="SourceAttribute"/> = <see cref="SourceValue"/>, which is what
+/// marks an <c>entity.id</c> here as the browser's claim. A caller's <c>enduser.*</c> is dropped.
+/// </para>
 /// </remarks>
 public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFactory loggerFactory) : IDisposable
 {
@@ -39,12 +42,15 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
     private readonly ActivitySource _source = new(activitySourceName);
     private readonly ILogger _logger = loggerFactory.CreateLogger(LogCategory);
 
+    /// <exception cref="JsonException">An item is not OTLP. Nothing from the request was relayed.</exception>
     public void RelaySpans(JsonElement exportRequest)
     {
+        var spans = OtlpJson.ReadAll(exportRequest, "resourceSpans", "scopeSpans", "spans", ReadSpan);
+
         var current = Activity.Current;
         try
         {
-            foreach (var span in OtlpJson.Nested(exportRequest, "resourceSpans", "scopeSpans", "spans"))
+            foreach (var span in spans)
             {
                 RelaySpan(span);
             }
@@ -57,12 +63,15 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
         }
     }
 
+    /// <exception cref="JsonException">An item is not OTLP. Nothing from the request was relayed.</exception>
     public void RelayLogs(JsonElement exportRequest)
     {
+        var records = OtlpJson.ReadAll(exportRequest, "resourceLogs", "scopeLogs", "logRecords", ReadLog);
+
         var current = Activity.Current;
         try
         {
-            foreach (var record in OtlpJson.Nested(exportRequest, "resourceLogs", "scopeLogs", "logRecords"))
+            foreach (var record in records)
             {
                 RelayLog(record);
             }
@@ -75,27 +84,16 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
 
     public void Dispose() => _source.Dispose();
 
-    private void RelaySpan(JsonElement span)
+    private void RelaySpan(BrowserSpan span)
     {
-        if (OtlpJson.TraceId(span) is not { } traceId
-            || OtlpJson.SpanId(span, "spanId") is not { } spanId
-            || OtlpJson.Time(span, "startTimeUnixNano") is not { } start)
+        if (span is not { TraceId: { } traceId, SpanId: { } spanId, Start: { } start })
         {
             return;
         }
 
-        var parent = new ActivityContext(
-            traceId,
-            OtlpJson.SpanId(span, "parentSpanId") ?? spanId,
-            ActivityTraceFlags.Recorded,
-            isRemote: true);
+        var parent = new ActivityContext(traceId, span.ParentSpanId ?? spanId, ActivityTraceFlags.Recorded, isRemote: true);
 
-        using var activity = _source.StartActivity(
-            OtlpJson.String(span, "name") ?? "browser span",
-            ToKind(OtlpJson.Int64(span, "kind")),
-            parent,
-            OtlpJson.Attributes(span),
-            startTime: start);
+        using var activity = _source.StartActivity(span.Name ?? "browser span", span.Kind, parent, span.Attributes, startTime: start);
 
         if (activity is null)
         {
@@ -103,39 +101,69 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
         }
 
         activity.SetTag(SourceAttribute, SourceValue);
-
-        if (span.TryGetProperty("status", out var status))
-        {
-            activity.SetStatus(ToStatus(OtlpJson.Int64(status, "code")), OtlpJson.String(status, "message"));
-        }
-
-        activity.SetEndTime((OtlpJson.Time(span, "endTimeUnixNano") ?? start).UtcDateTime);
+        activity.SetStatus(span.Status, span.StatusMessage);
+        activity.SetEndTime((span.End ?? start).UtcDateTime);
     }
 
-    private void RelayLog(JsonElement record)
+    private void RelayLog(BrowserLog record)
     {
-        var level = ToLevel(OtlpJson.Int64(record, "severityNumber"));
-        if (!_logger.IsEnabled(level))
+        if (!_logger.IsEnabled(record.Level))
         {
             return;
         }
 
-        var body = record.TryGetProperty("body", out var value) ? OtlpJson.Value(value) : null;
-
-        var state = OtlpJson.Attributes(record).ToList();
-        state.Add(new(SourceAttribute, SourceValue));
-        state.Add(new(MessageAttribute, body?.ToString() ?? string.Empty));
-        state.Add(new(OriginalFormat, $"{{{MessageAttribute}}}"));
+        List<KeyValuePair<string, object?>> state =
+        [
+            .. record.Attributes,
+            new(SourceAttribute, SourceValue),
+            new(MessageAttribute, record.Message),
+            new(OriginalFormat, $"{{{MessageAttribute}}}"),
+        ];
 
         // A bare Activity, not one from a source: it is never exported, it only carries the
         // browser's ids to the log pipeline while this record is written.
-        using var carrier = OtlpJson.TraceId(record) is { } traceId
+        using var carrier = record.TraceId is { } traceId
             ? new Activity(LogCategory)
-                .SetParentId(traceId, OtlpJson.SpanId(record, "spanId") ?? default, ActivityTraceFlags.Recorded)
+                .SetParentId(traceId, record.SpanId ?? default, ActivityTraceFlags.Recorded)
                 .Start()
             : null;
 
-        _logger.Log(level, default, state, null, (_, _) => body?.ToString() ?? string.Empty);
+        _logger.Log(record.Level, default, state, null, (_, _) => record.Message);
+    }
+
+    private static BrowserSpan ReadSpan(JsonElement span)
+    {
+        var status = OtlpJson.Property(span, "status");
+
+        return new(
+            OtlpJson.TraceId(span),
+            OtlpJson.SpanId(span, "spanId"),
+            OtlpJson.SpanId(span, "parentSpanId"),
+            OtlpJson.String(span, "name"),
+            ToKind(OtlpJson.Int64(span, "kind")),
+            OtlpJson.Time(span, "startTimeUnixNano"),
+            OtlpJson.Time(span, "endTimeUnixNano"),
+            status is { } code ? ToStatus(OtlpJson.Int64(code, "code")) : ActivityStatusCode.Unset,
+            status is { } message ? OtlpJson.String(message, "message") : null,
+            ReadAttributes(span));
+    }
+
+    private static BrowserLog ReadLog(JsonElement record) => new(
+        OtlpJson.TraceId(record),
+        OtlpJson.SpanId(record, "spanId"),
+        ToLevel(OtlpJson.Int64(record, "severityNumber")),
+        OtlpJson.Value(record, "body")?.ToString() ?? string.Empty,
+        ReadAttributes(record));
+
+    private static List<KeyValuePair<string, object?>> ReadAttributes(JsonElement item) =>
+        [.. OtlpJson.Attributes(item).Where(attribute => !IsTheApisToSay(attribute.Key))];
+
+    // The relay is anonymous, so who the user is (enduser.*) and where a record came from are never
+    // taken from the caller. Serilog strips a leading @ or $ from a name, so those forms count too.
+    private static bool IsTheApisToSay(string key)
+    {
+        var name = key.TrimStart('@', '$');
+        return name.StartsWith("enduser.", StringComparison.OrdinalIgnoreCase) || name == SourceAttribute;
     }
 
     // OTLP numbers its kinds from 1 (Internal) with 0 unspecified; ActivityKind starts at Internal.
@@ -160,4 +188,23 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
         >= 1 => LogLevel.Trace,
         _ => LogLevel.Information,
     };
+
+    private sealed record BrowserSpan(
+        ActivityTraceId? TraceId,
+        ActivitySpanId? SpanId,
+        ActivitySpanId? ParentSpanId,
+        string? Name,
+        ActivityKind Kind,
+        DateTimeOffset? Start,
+        DateTimeOffset? End,
+        ActivityStatusCode Status,
+        string? StatusMessage,
+        List<KeyValuePair<string, object?>> Attributes);
+
+    private sealed record BrowserLog(
+        ActivityTraceId? TraceId,
+        ActivitySpanId? SpanId,
+        LogLevel Level,
+        string Message,
+        List<KeyValuePair<string, object?>> Attributes);
 }
