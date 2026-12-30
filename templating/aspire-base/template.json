@@ -275,7 +275,8 @@
           "condition": "(dbProvider != 'postgres')",
           "exclude": [
             "src/template.api.migrations.postgres/**",
-            "IaC/modules/database-postgres/**"
+            "IaC/modules/database-postgres/**",
+            "IaC/database-postgres.tftest.hcl"
           ]
         },
         {
