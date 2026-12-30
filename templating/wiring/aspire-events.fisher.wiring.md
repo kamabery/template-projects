@@ -50,7 +50,7 @@ package file rather than carrying one of its own. Add this `ItemGroup`:
   </ItemGroup>
 
   <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup Label="Azure Functions - the widget-completed consumer">

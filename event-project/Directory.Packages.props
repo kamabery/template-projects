@@ -86,7 +86,7 @@
 
   <ItemGroup Label="Contracts - the build-time generator, tools/template.events.contractgen">
     <!-- Reads events/asyncapi.yaml. Never reaches a deployed service: the generator runs at build. -->
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup Label="ASP.NET Core">
