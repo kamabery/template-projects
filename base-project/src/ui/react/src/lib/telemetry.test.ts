@@ -1,11 +1,19 @@
+// @vitest-environment jsdom
 import { logs } from '@opentelemetry/api-logs'
+import { registerInstrumentations } from '@opentelemetry/instrumentation'
 import {
   InMemoryLogRecordExporter,
   LoggerProvider,
   SimpleLogRecordProcessor,
 } from '@opentelemetry/sdk-logs'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { logError } from './telemetry'
+import {
+  InMemorySpanExporter,
+  type ReadableSpan,
+  SimpleSpanProcessor,
+  WebTracerProvider,
+} from '@opentelemetry/sdk-trace-web'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createDocumentLoadInstrumentation, logError } from './telemetry'
 
 describe('logError', () => {
   const exporter = new InMemoryLogRecordExporter()
@@ -50,5 +58,60 @@ describe('logError', () => {
 
     const [record] = exporter.getFinishedLogRecords()
     expect(record.attributes).toEqual({})
+  })
+})
+
+describe('page-load spans', () => {
+  let unregister = () => {}
+
+  afterEach(() => {
+    unregister()
+    vi.restoreAllMocks()
+    window.history.replaceState(null, '', '/')
+  })
+
+  /** Loads the page at `path` under the real instrumentation, and returns its two spans. */
+  async function loadPageAt(path: string): Promise<Array<ReadableSpan>> {
+    window.history.replaceState(null, '', path)
+
+    // jsdom has no navigation timing, and without it the instrumentation makes no spans.
+    const navigation = { fetchStart: 1, responseEnd: 2, loadEventEnd: 3 }
+    vi.spyOn(performance, 'getEntriesByType').mockImplementation((type) =>
+      type === 'navigation' ? [navigation as PerformanceNavigationTiming] : [],
+    )
+
+    const exporter = new InMemorySpanExporter()
+    unregister = registerInstrumentations({
+      tracerProvider: new WebTracerProvider({
+        spanProcessors: [new SimpleSpanProcessor(exporter)],
+      }),
+      instrumentations: [createDocumentLoadInstrumentation()],
+    })
+
+    await vi.waitFor(() =>
+      expect(exporter.getFinishedSpans().map((span) => span.name).sort()).toEqual([
+        'documentFetch',
+        'documentLoad',
+      ]),
+    )
+    return exporter.getFinishedSpans()
+  }
+
+  it('page-load spans leave out the sign-in code and state', async () => {
+    const spans = await loadPageAt('/?code=secret-code&state=secret-state')
+
+    for (const span of spans) {
+      const attributes = JSON.stringify(span.attributes)
+      expect(attributes).not.toContain('secret-code')
+      expect(attributes).not.toContain('secret-state')
+    }
+  })
+
+  it('page-load spans keep the origin and path', async () => {
+    const spans = await loadPageAt('/widgets?page=2#top')
+
+    for (const span of spans) {
+      expect(span.attributes['url.full']).toBe(`${window.location.origin}/widgets`)
+    }
   })
 })

@@ -13,6 +13,7 @@
  *   - console.error / window error / unhandled rejection as log records
  */
 
+import type { Span } from '@opentelemetry/api'
 import { logs } from '@opentelemetry/api-logs'
 import { ZoneContextManager } from '@opentelemetry/context-zone'
 import { registerInstrumentations } from '@opentelemetry/instrumentation'
@@ -22,7 +23,7 @@ import { UserInteractionInstrumentation } from '@opentelemetry/instrumentation-u
 import { resourceFromAttributes } from '@opentelemetry/resources'
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs'
 import { BatchSpanProcessor, WebTracerProvider } from '@opentelemetry/sdk-trace-web'
-import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions'
+import { ATTR_SERVICE_NAME, ATTR_URL_FULL } from '@opentelemetry/semantic-conventions'
 import {
   type TelemetryTarget,
   createExporters,
@@ -99,6 +100,25 @@ function installErrorLogging(): void {
   }
 }
 
+/**
+ * The page-load instrumentation, recording the address without its query string
+ * or fragment: after sign-in the query holds the authorization code. The
+ * instrumentation sets `url.full` to the full address, and runs these hooks
+ * after that and before it ends the span.
+ */
+export function createDocumentLoadInstrumentation(): DocumentLoadInstrumentation {
+  const recordAddressWithoutQuery = (span: Span) => {
+    span.setAttribute(ATTR_URL_FULL, location.origin + location.pathname)
+  }
+
+  return new DocumentLoadInstrumentation({
+    applyCustomAttributesOnSpan: {
+      documentLoad: recordAddressWithoutQuery,
+      documentFetch: recordAddressWithoutQuery,
+    },
+  })
+}
+
 function start(target: TelemetryTarget): void {
   const { traceExporter, logExporter } = createExporters(target)
 
@@ -137,7 +157,7 @@ function start(target: TelemetryTarget): void {
     tracerProvider,
     loggerProvider,
     instrumentations: [
-      new DocumentLoadInstrumentation(),
+      createDocumentLoadInstrumentation(),
       new FetchInstrumentation({
         // The API is reached at /api - through the Vite proxy in development,
         // the Static Web App's linked backend in Azure - so requests are
