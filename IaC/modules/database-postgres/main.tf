@@ -121,7 +121,7 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "clients" {
 }
 
 locals {
-  base_connection = "Host=${local.server_fqdn};Port=5432;Username=${local.login};Password=${local.password};SSL Mode=Require;Trust Server Certificate=true"
+  base_connection = "Host=${local.server_fqdn};Port=5432;Username=${local.login};Password=${local.password};SSL Mode=VerifyFull"
 }
 
 resource "azurerm_key_vault_secret" "appdb" {
