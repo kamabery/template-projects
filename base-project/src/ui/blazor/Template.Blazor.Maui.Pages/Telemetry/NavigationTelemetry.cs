@@ -65,7 +65,10 @@ public sealed class NavigationTelemetry(NavigationManager navigation) : IDisposa
             return;
         }
 
-        activity.SetTag("url.full", uri);
-        activity.SetTag("url.path", navigation.ToBaseRelativePath(uri));
+        // No query or fragment: on return from sign-in they carry the authorization code and state.
+        var address = uri.Split('?', '#')[0];
+
+        activity.SetTag("url.full", address);
+        activity.SetTag("url.path", navigation.ToBaseRelativePath(address));
     }
 }
