@@ -24,10 +24,20 @@
       "type": "parameter",
       "datatype": "string",
       "displayName": "Resource name",
-      "description": "The singular PascalCase name of the sample resource, e.g. Product. The scaffold's entity, controller, page and tests are named from it. The plural is this plus \"s\" - an irregular plural is a rename after scaffolding, not a second parameter. Pass the SAME value to every template in a scaffold, exactly like -n.",
+      "description": "The singular PascalCase name of the sample resource, e.g. Product. The scaffold's entity, controller, page and tests are named from it. The plural is this plus \"s\" - an irregular plural is a rename after scaffolding, not a second parameter. Not the name of a .NET type such as Task: the scaffold would not compile. Pass the SAME value to every template in a scaffold, exactly like -n.",
       "defaultValue": "Widget",
       "replaces": "Widget",
       "fileRename": "Widget"
+    },
+    "resourceClashes": {
+      "//": "True for a resource name that cannot compile: the entity would hide, or be ambiguous with, a type the scaffold's code uses (.NET's, ASP.NET Core's, or its own, as FlagsController is for Flag). `dotnet new` cannot refuse a free-text value, so this drives the warning in postActions. Whole names only, so TaskItem is fine.",
+      "type": "generated",
+      "generator": "regexMatch",
+      "datatype": "bool",
+      "parameters": {
+        "source": "resource",
+        "pattern": "^(Action|Array|Attribute|Barrier|Buffer|Console|Controller|DateTime|Delegate|Directory|Endpoint|Enum|Environment|Exception|File|Flag|Guid|Host|Index|Lock|Monitor|Mutex|Object|Path|Program|Random|Range|Route|Semaphore|Stream|String|Task|Thread|Timer|Type|Uri|Version)$"
+      }
     },
     "resourceLower": {
       "//": "The lowercase form, for TypeScript identifiers, route paths and file names. A separate symbol because `replaces` is a literal substitution - unlike sourceName, it does not match case variants.",
@@ -321,6 +331,19 @@
     }
   ],
   "postActions": [
+    {
+      "//": "Displays its text and does nothing else. Before the restore, so the warning is not lost under its output.",
+      "id": "resourceClashWarning",
+      "condition": "(resourceClashes)",
+      "description": "WARNING: the --resource name clashes with a .NET type or a type of the scaffold, so this app will not compile.",
+      "manualInstructions": [
+        {
+          "text": "Delete this scaffold. Scaffold again with another noun, such as WorkItem instead of Task."
+        }
+      ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "continueOnError": true
+    },
     {
       "id": "restore",
       "condition": "(!skipRestore)",

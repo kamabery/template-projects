@@ -20,7 +20,9 @@ NuGet pack; `artifacts/` is the generated output.
 **A scaffold arrives with your noun, not ours.** `--resource Product` names the entity, the
 controller, the page and the tests, so there is no sample domain to delete first. It must be passed
 to every template in a scaffold, exactly like `-n`. The plural is mechanically the singular plus
-`s`, so an irregular one is a rename afterwards.
+`s`, so an irregular one is a rename afterwards. Do not pass the name of a .NET type, such as `Task`:
+the entity would clash with it and the app would not compile. `aspire-base` warns about the common
+ones; scaffold again with another noun, such as `WorkItem`.
 
 **The API is the contract.** `contracts/api.openapi.json` is committed and produced by the API's own
 test suite; both front ends generate their types from it rather than declaring them by hand, and a
