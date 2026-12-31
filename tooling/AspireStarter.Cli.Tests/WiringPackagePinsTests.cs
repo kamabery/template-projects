@@ -37,6 +37,27 @@ public class WiringPackagePinsTests
         before.Count(line => line.StartsWith("//#if")).ShouldBe(before.Count(line => line.StartsWith("//#endif")));
     }
 
+    [Fact]
+    public void AppHost_PinsBclCryptographyWhereverItUsesSqlServer()
+    {
+        // Only Aspire.Hosting.SqlServer brings it in, so the pin belongs in the same //#if block: an app without SQL
+        // Server does not need it, and one with it must not lose it.
+        var lines = AppHostLines();
+        var pin = lines.Where(line => line.StartsWith("#:package Microsoft.Bcl.Cryptography@")).ShouldHaveSingleItem();
+        var sqlServer = lines.Where(line => line.StartsWith("#:package Aspire.Hosting.SqlServer@")).ShouldHaveSingleItem();
+
+        // 10.0.16 is the version base-project pins for GHSA-jhxf-6qff-p2jg.
+        Version.Parse(pin.Split('@')[1]).ShouldBeGreaterThanOrEqualTo(new Version(10, 0, 16));
+        EnclosingIf(lines, pin).ShouldBe(EnclosingIf(lines, sqlServer));
+    }
+
+    // The index of the //#if line whose block holds this line, or -1 outside every block. The blocks do not nest.
+    private static int EnclosingIf(string[] lines, string line)
+    {
+        var last = Array.FindLastIndex(lines, Array.IndexOf(lines, line), other => other.StartsWith("//#if") || other.StartsWith("//#endif"));
+        return last >= 0 && lines[last].StartsWith("//#if") ? last : -1;
+    }
+
     private static string[] AppHostLines() =>
         [.. File.ReadAllLines(RepoPaths.File(".aspire/apphost.cs")).Select(line => line.Trim())];
 

@@ -7,6 +7,9 @@
 //#endif
 //#if (dbProvider == "sqlserver" || includeEventsPolecat)
 #:package Aspire.Hosting.SqlServer@13.6.5
+// Not used directly: lifts the version the SQL Server package brings in, which has GHSA-jhxf-6qff-p2jg.
+// Drop it once Aspire brings 10.0.16 or newer itself.
+#:package Microsoft.Bcl.Cryptography@10.0.16
 //#endif
 //#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher)
 // Any events host can ask for a broker, and only when Events:Transport says so - and the Function
