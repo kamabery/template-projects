@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { context } from '@opentelemetry/api'
 import { logs } from '@opentelemetry/api-logs'
+import { ZoneContextManager } from '@opentelemetry/context-zone'
 import { registerInstrumentations } from '@opentelemetry/instrumentation'
 import {
   InMemoryLogRecordExporter,
@@ -13,7 +15,11 @@ import {
   WebTracerProvider,
 } from '@opentelemetry/sdk-trace-web'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocumentLoadInstrumentation, logError } from './telemetry'
+import {
+  createDocumentLoadInstrumentation,
+  createUserInteractionInstrumentation,
+  logError,
+} from './telemetry'
 
 describe('logError', () => {
   const exporter = new InMemoryLogRecordExporter()
@@ -113,5 +119,72 @@ describe('page-load spans', () => {
     for (const span of spans) {
       expect(span.attributes['url.full']).toBe(`${window.location.origin}/widgets`)
     }
+  })
+})
+
+describe('click spans', () => {
+  let unregister = () => {}
+
+  afterEach(() => {
+    unregister()
+    context.disable()
+    document.body.replaceChildren()
+    window.history.replaceState(null, '', '/')
+  })
+
+  /** Clicks a button at `path` under the real instrumentation, and returns the spans it made. */
+  async function clickAt(path: string, onClick = () => {}): Promise<Array<ReadableSpan>> {
+    window.history.replaceState(null, '', path)
+    // As start() does: without it the click span is never the active one.
+    context.setGlobalContextManager(new ZoneContextManager().enable())
+
+    const exporter = new InMemorySpanExporter()
+    unregister = registerInstrumentations({
+      tracerProvider: new WebTracerProvider({
+        spanProcessors: [new SimpleSpanProcessor(exporter)],
+      }),
+      instrumentations: [createUserInteractionInstrumentation()],
+    })
+
+    const button = document.createElement('button')
+    document.body.append(button)
+    button.addEventListener('click', onClick)
+    button.click()
+
+    await vi.waitFor(() => expect(exporter.getFinishedSpans()).not.toHaveLength(0))
+    return exporter.getFinishedSpans()
+  }
+
+  function expectNoSignInCode(spans: Array<ReadableSpan>): void {
+    for (const span of spans) {
+      const recorded = JSON.stringify([span.name, span.attributes])
+      expect(recorded).not.toContain('secret-code')
+      expect(recorded).not.toContain('secret-state')
+    }
+  }
+
+  it('click spans leave out the sign-in code and state', async () => {
+    const spans = await clickAt('/?code=secret-code&state=secret-state')
+
+    expect(spans.map((span) => span.attributes['event_type'])).toEqual(['click'])
+    expectNoSignInCode(spans)
+  })
+
+  it('click spans keep the origin and path', async () => {
+    const spans = await clickAt('/widgets?page=2#top')
+
+    for (const span of spans) {
+      expect(span.attributes['url.full']).toBe(`${window.location.origin}/widgets`)
+    }
+  })
+
+  // The instrumentation renames the span after the new address when a click changes it.
+  it('click spans that navigate are named after the path only', async () => {
+    const spans = await clickAt('/?code=secret-code&state=secret-state', () =>
+      window.history.pushState(null, '', `/widgets${window.location.search}#top`),
+    )
+
+    expect(spans.map((span) => span.name)).toEqual(['Navigation: /widgets'])
+    expectNoSignInCode(spans)
   })
 })
