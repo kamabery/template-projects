@@ -59,6 +59,37 @@ public sealed class NavigationTelemetryTests : IDisposable
     }
 
     [Fact]
+    public void Start_RecordsTheAddressWithoutQueryOrFragment()
+    {
+        // Where the sign-in provider sends the browser back to, with the authorization code in the query.
+        _navigation.NavigateTo("authentication/login-callback?code=abc&state=xyz#frag");
+        using var telemetry = new NavigationTelemetry(_navigation);
+
+        telemetry.Start();
+
+        var pageView = _activities.ShouldHaveSingleItem();
+        pageView.GetTagItem("url.full").ShouldBe("http://localhost/authentication/login-callback");
+        pageView.GetTagItem("url.path").ShouldBe("authentication/login-callback");
+    }
+
+    [Theory]
+    [InlineData("widgets?code=abc")]
+    [InlineData("widgets#frag")]
+    [InlineData("widgets?code=abc#frag")]
+    [InlineData("widgets#frag?code=abc")]
+    public void Navigating_RecordsTheAddressWithoutQueryOrFragment(string address)
+    {
+        using var telemetry = new NavigationTelemetry(_navigation);
+        telemetry.Start();
+
+        _navigation.NavigateTo(address);
+
+        _activities.Count.ShouldBe(2);
+        _activities[1].GetTagItem("url.full").ShouldBe("http://localhost/widgets");
+        _activities[1].GetTagItem("url.path").ShouldBe("widgets");
+    }
+
+    [Fact]
     public void AfterDispose_NothingIsRecorded()
     {
         var telemetry = new NavigationTelemetry(_navigation);
