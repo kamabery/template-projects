@@ -24,7 +24,11 @@ namespace template.api.Telemetry;
 /// </para>
 /// <para>
 /// Everything relayed carries <see cref="SourceAttribute"/> = <see cref="SourceValue"/>, which is what
-/// marks an <c>entity.id</c> here as the browser's claim. A caller's <c>enduser.*</c> is dropped.
+/// marks an <c>entity.id</c> here as the browser's claim. A caller's <c>enduser.*</c> is dropped,
+/// and so are attributes named like the API's own trace context (<c>trace_id</c>, <c>span_id</c>,
+/// <c>trace_flags</c>, <c>parent_span_id</c>) or log category (<c>SourceContext</c>,
+/// <c>CategoryName</c>). The OTLP <c>traceId</c> and <c>spanId</c> fields are kept: they are what
+/// joins the page to its requests.
 /// </para>
 /// </remarks>
 public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFactory loggerFactory) : IDisposable
@@ -158,12 +162,22 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
     private static List<KeyValuePair<string, object?>> ReadAttributes(JsonElement item) =>
         [.. OtlpJson.Attributes(item).Where(attribute => !IsTheApisToSay(attribute.Key))];
 
-    // The relay is anonymous, so who the user is (enduser.*) and where a record came from are never
-    // taken from the caller. Serilog strips a leading @ or $ from a name, so those forms count too.
+    // The log enrichers add these only when they are absent, so a caller's value would stand in for the
+    // API's own. CategoryName is the name the Workbook's list of browser logs filters on.
+    private static readonly HashSet<string> ApiOwnedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "trace_id", "span_id", "trace_flags", "parent_span_id", "SourceContext", "CategoryName",
+    };
+
+    // The relay is anonymous, so who the user is (enduser.*), where a record came from, and which
+    // request and category it belongs to are never taken from the caller's attributes. Serilog strips
+    // a leading @ or $ from a name, so those forms count too.
     private static bool IsTheApisToSay(string key)
     {
         var name = key.TrimStart('@', '$');
-        return name.StartsWith("enduser.", StringComparison.OrdinalIgnoreCase) || name == SourceAttribute;
+        return name.StartsWith("enduser.", StringComparison.OrdinalIgnoreCase)
+            || name == SourceAttribute
+            || ApiOwnedNames.Contains(name);
     }
 
     // OTLP numbers its kinds from 1 (Internal) with 0 unspecified; ActivityKind starts at Internal.

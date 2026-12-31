@@ -179,6 +179,31 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
         span.GetTagItem("entity.id").ShouldBe("42");
     }
 
+    [Theory]
+    [InlineData("trace_id")]
+    [InlineData("Trace_Id")]
+    [InlineData("span_id")]
+    [InlineData("SPAN_ID")]
+    [InlineData("trace_flags")]
+    [InlineData("Trace_Flags")]
+    [InlineData("parent_span_id")]
+    [InlineData("PARENT_SPAN_ID")]
+    [InlineData("SourceContext")]
+    [InlineData("sourcecontext")]
+    [InlineData("CategoryName")]
+    [InlineData("categoryname")]
+    [InlineData("@$trace_id")]
+    public void Span_DropsACallersTraceContextAndCategory(string name)
+    {
+        _relay.RelaySpans(Json(SpanWith($$$"""
+            {"key":"{{{name}}}","value":{"stringValue":"forged"}},
+            {"key":"entity.id","value":{"stringValue":"42"}}
+            """)));
+
+        _spans.ShouldHaveSingleItem().TagObjects.ShouldBe(
+            [new("entity.id", "42"), new(BrowserTelemetryRelay.SourceAttribute, BrowserTelemetryRelay.SourceValue)]);
+    }
+
     [Fact]
     public void Span_CannotClaimAnotherSource()
     {
