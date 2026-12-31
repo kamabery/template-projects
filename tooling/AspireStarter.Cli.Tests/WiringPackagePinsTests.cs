@@ -19,6 +19,29 @@ public class WiringPackagePinsTests
         YamlDotNetPin(file).ShouldBe(YamlDotNetPin("event-project/Directory.Packages.props"));
     }
 
+    [Fact]
+    public void AppHost_PinsYamlDotNetAtOrAboveThePatchedVersion()
+    {
+        var pins = AppHostLines().Where(IsYamlDotNetDirective);
+
+        Version.Parse(pins.ShouldHaveSingleItem().Split('@')[1]).ShouldBeGreaterThanOrEqualTo(new Version(18, 1, 2));
+    }
+
+    [Fact]
+    public void AppHost_PinsYamlDotNetForEveryTemplateOption()
+    {
+        // A directive inside a //#if block is dropped from every app scaffolded without that option.
+        var before = AppHostLines().TakeWhile(line => !IsYamlDotNetDirective(line)).ToList();
+
+        before.Count.ShouldBeLessThan(AppHostLines().Length, "apphost.cs has no YamlDotNet directive");
+        before.Count(line => line.StartsWith("//#if")).ShouldBe(before.Count(line => line.StartsWith("//#endif")));
+    }
+
+    private static string[] AppHostLines() =>
+        [.. File.ReadAllLines(RepoPaths.File(".aspire/apphost.cs")).Select(line => line.Trim())];
+
+    private static bool IsYamlDotNetDirective(string line) => line.StartsWith("#:package YamlDotNet@");
+
     private static Version YamlDotNetPin(string file)
     {
         var pins = Regex.Matches(File.ReadAllText(RepoPaths.File(file)), "<PackageVersion Include=\"YamlDotNet\" Version=\"([^\"]+)\"");

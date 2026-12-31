@@ -21,6 +21,9 @@
 // The flag store on Azurite, behind Flags:Store (below). Needed unconditionally, as the Service Bus
 // package is for Events:Transport: both branches are live code.
 #:package Aspire.Hosting.Azure.Storage@13.6.5
+// Not used directly: lifts the version the Aspire packages bring in, which has GHSA-r5w3-c3gf-w53h.
+// Drop it once Aspire brings 18.1.2 or newer itself.
+#:package YamlDotNet@18.1.2
 // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 #:property AspireUseCliBundle=true
 
