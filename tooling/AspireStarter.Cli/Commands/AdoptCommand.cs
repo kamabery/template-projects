@@ -105,6 +105,8 @@ internal sealed partial class AdoptCommand(ITemplateRunner runner, TextWriter ou
         // The realm import is the one file only the auth add-on brings.
         if (Directory.Exists(Path.Combine(root, ".aspire", "keycloak"))) addOns.Add(new AddOnEntry { Id = "auth" });
 
+        if (Directory.Exists(Path.Combine(src, $"{lower}.api", "Realtime"))) addOns.Add(new AddOnEntry { Id = "realtime" });
+
         return addOns;
     }
 }

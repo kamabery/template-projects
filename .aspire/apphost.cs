@@ -193,6 +193,11 @@ api.WithReference(keycloak)
     .WithEnvironment("Auth__Scope", "openid profile email");
 //#endif
 
+//#if (includeRealtime)
+// Live updates, for local runs only - see RealtimeConfigurator for why a deployment leaves them off.
+if (builder.ExecutionContext.IsRunMode) api.WithEnvironment("Realtime__Enabled", "true");
+//#endif
+
 //#if (includeReact)
 // React, on the Vite dev server.
 //   WithReference(api)  -> API_HTTP / API_HTTPS, read by vite.config.ts for the /api proxy.

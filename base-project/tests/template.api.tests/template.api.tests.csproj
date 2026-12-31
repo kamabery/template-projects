@@ -51,4 +51,11 @@
   </ItemGroup>
   <!--#endif -->
 
+  <!--#if (includeRealtime) -->
+  <!-- The realtime add-on's API tests, likewise. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\realtime-project\tests\template.api.tests\**\*.cs" LinkBase="AddOns" />
+  </ItemGroup>
+  <!--#endif -->
+
 </Project>

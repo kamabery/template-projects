@@ -80,6 +80,13 @@
   </ItemGroup>
   <!--#endif -->
 
+  <!--#if (includeRealtime) -->
+  <!-- The realtime add-on's API files, linked for the same reason. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\realtime-project\src\template.api\**\*.cs" LinkBase="AddOns" />
+  </ItemGroup>
+  <!--#endif -->
+
   <ItemGroup>
     <!-- Top-level statements make the generated Program class internal, so
          WebApplicationFactory<Program> in the test project cannot see it without this. -->

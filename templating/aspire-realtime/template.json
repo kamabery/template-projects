@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "template-projects",
+  "classifications": [
+    "Aspire",
+    "SignalR",
+    "React"
+  ],
+  "identity": "AspireStarter.Realtime",
+  "groupIdentity": "AspireStarter.Realtime",
+  "name": "Aspire starter add-on: live updates (SignalR)",
+  "description": "Adds live resource updates to a scaffold created with aspire-base and aspire-ui-react: a SignalR hub, one write that announces itself, and a list that refetches when told. On for local runs only. Emits .scaffold/aspire-realtime.wiring.md, which lists the edits the scaffolding skill applies.",
+  "shortName": "aspire-realtime",
+  "sourceName": "template",
+  "preferNameDirectory": false,
+  "defaultName": "AspireApp",
+  "tags": {
+    "language": "C#",
+    "type": "item"
+  },
+  "symbols": {
+    "resource": {
+      "type": "parameter",
+      "datatype": "string",
+      "displayName": "Resource name",
+      "description": "The singular PascalCase name of the sample resource, e.g. Product. The scaffold's entity, controller, page and tests are named from it. The plural is this plus \"s\" - an irregular plural is a rename after scaffolding, not a second parameter. Pass the SAME value to every template in a scaffold, exactly like -n.",
+      "defaultValue": "Widget",
+      "replaces": "Widget",
+      "fileRename": "Widget"
+    },
+    "resourceLower": {
+      "//": "The lowercase form, for TypeScript identifiers, route paths and file names. A separate symbol because `replaces` is a literal substitution - unlike sourceName, it does not match case variants.",
+      "type": "generated",
+      "generator": "casing",
+      "replaces": "widget",
+      "fileRename": "widget",
+      "parameters": {
+        "source": "resource",
+        "toLower": true
+      }
+    },
+    "nameLowerFile": {
+      "type": "generated",
+      "generator": "casing",
+      "parameters": {
+        "source": "name",
+        "toLower": true
+      },
+      "fileRename": "template"
+    }
+  },
+  "sources": [
+    {
+      "source": "./",
+      "target": "./"
+    }
+  ]
+}

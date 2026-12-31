@@ -16,6 +16,7 @@ NuGet pack; `artifacts/` is the generated output.
 | `aspire-ui-react` | React + Vite + TanStack + Tailwind front end | `--resource` |
 | `aspire-ui-blazor` | Blazor UI (Razor Class Library) + optional hosts and bUnit tests | `--web`, `--maui`, `--resource` |
 | `aspire-events` | Wolverine event-sourcing slice | `--eventStore marten\|polecat\|fisher`, `--resource` |
+| `aspire-realtime` | Live updates over SignalR for the React list, local runs only | `--resource` |
 
 **A scaffold arrives with your noun, not ours.** `--resource Product` names the entity, the
 controller, the page and the tests, so there is no sample domain to delete first. It must be passed
@@ -172,7 +173,7 @@ name, resource and data store from the base's `.aspirestarter.json`:
 ```bash
 dotnet new aspire-base -n MyProject -o MyProject --dbProvider postgres --resource Product
 cd MyProject
-aspire-addon add ui-react          # or: events | ui-blazor --web true --maui false
+aspire-addon add ui-react          # or: events | ui-blazor --web true --maui false | realtime (needs ui-react)
 ```
 
 ## Running the reference implementation

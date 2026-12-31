@@ -25,6 +25,7 @@ internal sealed class AddCommand(ITemplateRunner runner, TextWriter output)
         ["ui-react"] = "aspire-ui-react",
         ["ui-blazor"] = "aspire-ui-blazor",
         ["auth"] = "aspire-auth",
+        ["realtime"] = "aspire-realtime",
     };
 
     // The event store follows the data store; it is never a separate choice.
@@ -95,6 +96,10 @@ internal sealed class AddCommand(ITemplateRunner runner, TextWriter output)
                 : manifest.AddOns.Any(a => a.Id == "ui-blazor" && a.Web == true) ? "blazor-web"
                 : throw new CliException("auth needs a web front end - ui-react, or ui-blazor with --web true - for Entra External ID to redirect back to.");
             args.AddRange(["--frontend", frontend]);
+        }
+        else if (options.AddOn == "realtime" && manifest.AddOns.All(a => a.Id != "ui-react"))
+        {
+            throw new CliException("realtime needs the React front end - ui-react - whose list it keeps current. The Blazor hosts are not supported yet.");
         }
 
         var temp = Directory.CreateTempSubdirectory("aspire-addon-").FullName;

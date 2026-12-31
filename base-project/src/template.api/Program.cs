@@ -53,6 +53,12 @@ builder.ConfigureOtlpRelayBuilder();
 // developer can arm one and then trigger it from the UI.
 builder.Services.AddSingleton<HarnessFaultInjector>();
 
+//#if (includeRealtime)
+// Live updates over SignalR - see RealtimeConfigurator.
+builder.ConfigureRealtimeBuilder();
+//#endif
+// <<addon-api-services>> - scaffolding inserts add-on service registrations above this line.
+
 var app = builder.Build();
 
 // A built UI in wwwroot (hosting appservice-free) is served from here, on the API's own origin. Off otherwise.
@@ -100,6 +106,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+//#if (includeRealtime)
+app.MapRealtime();
+//#endif
+// <<addon-api-endpoints>> - scaffolding inserts add-on endpoints above this line.
 
 // /health and /alive, used by the AppHost to gate dependent resources.
 app.MapDefaultEndpoints();

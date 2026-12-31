@@ -9,6 +9,7 @@ aspire-base/template.json    one per template; copied to <staged>/.template.conf
 aspire-ui-react/template.json
 aspire-ui-blazor/template.json
 aspire-events/template.json
+aspire-realtime/template.json
 wiring/*.wiring.md           copied to <staged>/.scaffold/; the edits dotnet new cannot make.
                              A template may ship several - aspire-events has one per event store -
                              and its template.json excludes all but the one that applies
@@ -208,6 +209,7 @@ There is no automated matrix yet. Before releasing a change, scaffold at least:
 | 8 | 3 + `aspire-events --eventStore fisher` | **no** container and **no** Aspire hosting package anywhere in `apphost.cs` |
 | 9 | 3 + `aspire-events --eventStore fisher` | only `IaC/modules/database-sqlite/`; the Azure Files volume is in the module's outputs; `servicebus.tf` present and documented as idle |
 | 10 | 1 + react + `aspire-ui-blazor --web true` | both `frontend.*.tf` present; **only** `frontend.react.tf` declares a linked backend; `cors_allowed_origins` still empty |
+| 11 | 3 + react + `aspire-addon add realtime`, with `--resource Product` | `npm install && npm test && npm run build`; under `aspire run`, + in one browser changes the other, also after the API is restarted |
 
 For each: `dotnet build <name>.slnx`, `dotnet test` on every suite (`tests/<name>.apphost.tests` starts the
 AppHost and needs the aspire CLI, plus Docker unless the store is SQLite), `dotnet build .aspire/apphost.cs`,

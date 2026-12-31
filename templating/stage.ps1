@@ -459,11 +459,11 @@ Edit-StagedFile -Path (Join-Path $base '.aspire/apphost.cs') -Pairs @(
 )
 
 # React, Blazor and events are separate templates; their regions can never be true here.
-$falseForBase = @('includeReact', 'includeBlazorWeb', 'includeMaui', 'includeEventsMarten', 'includeEventsPolecat', 'includeEventsFisher', 'includeAuth')
+$falseForBase = @('includeReact', 'includeBlazorWeb', 'includeMaui', 'includeEventsMarten', 'includeEventsPolecat', 'includeEventsFisher', 'includeAuth', 'includeRealtime')
 # The API's, its suite's and the AppHost suite's csproj link the events slice's files in this
 # workspace only; left in, the region's undefined symbols make dotnet new throw on the file.
 foreach ($rel in @('template.slnx', '.aspire/apphost.cs', '.aspire/appsettings.json',
-                   'src/template.api/template.api.csproj', 'tests/template.api.tests/template.api.tests.csproj',
+                   'src/template.api/Program.cs', 'src/template.api/template.api.csproj', 'tests/template.api.tests/template.api.tests.csproj',
                    'tests/template.apphost.tests/template.apphost.tests.csproj')) {
     Remove-FalseRegions -Path (Join-Path $base $rel) -FalseSymbols $falseForBase
 }
@@ -604,6 +604,17 @@ Assert-TerraformSubstitutionSafe -Root $auth
 Add-TemplateConfig -Name 'aspire-auth' -Root $auth
 Assert-ProseSubstitutionSafe -Root $auth
 Write-Host "aspire-auth       $n files"
+
+# --- aspire-realtime ------------------------------------------------------------------------------
+# No project of its own: every file lands in a folder the base or the React app already has.
+$realtime = Join-Path $OutputRoot 'aspire-realtime'
+$n = 0
+foreach ($folder in @('src', 'tests')) {
+    $n += Copy-Tree -From (Join-Path $RepoRoot "realtime-project/$folder") -To (Join-Path $realtime $folder)
+}
+Add-TemplateConfig -Name 'aspire-realtime' -Root $realtime
+Assert-ProseSubstitutionSafe -Root $realtime
+Write-Host "aspire-realtime   $n files"
 
 Write-Host ""
 Write-Host "Staged to $OutputRoot"

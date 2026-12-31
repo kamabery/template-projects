@@ -1071,6 +1071,7 @@ These are the rules that make this repo different from a normal app.
 | `aspire-ui-react` | `src/ui/react/` | `--resource` |
 | `aspire-ui-blazor` | Pages RCL always; WASM host if `--web`; MAUI host if `--maui`; the bUnit suite | `--web`, `--maui`, `--resource` |
 | `aspire-events` | `src/shared/`, the one host matching the store, `tests/template.events.tests/` | `--eventStore marten\|polecat\|fisher` (must match `--dbProvider`), `--resource` |
+| `aspire-realtime` | SignalR hub, one write and its tests in the API; the React list's live updates. Source in `realtime-project/`; needs `aspire-ui-react`; local runs only (`specs/realtime-addon.md`) | `--resource` |
 
 **`--resource` must be passed to every template in a scaffold, exactly like `-n`.** It names the
 sample resource — `--resource Product` yields `Product.cs`, `ProductsController`, `/products` and a

@@ -6,6 +6,7 @@ import { useLowStockFilter } from '@/components/widgets/low-stock-filter'
 import { widgetsCollection } from '@/db/collections'
 import { setDensity, useDensity, type Density } from '@/store/preferences'
 import type { Widget } from '@/lib/api'
+// <<addon-list-imports>> - scaffolding inserts add-on imports above this line.
 
 export const Route = createFileRoute('/widgets')({
   component: WidgetsPage,
@@ -39,6 +40,7 @@ function WidgetsPage() {
     q.from({ widget: widgetsCollection }).orderBy(({ widget }) => widget.name, 'asc'),
   )
   const { shown, toggle } = useLowStockFilter(data)
+  // <<addon-list-page>> - scaffolding inserts add-on hooks above this line.
 
   return (
     <div className="space-y-6">
@@ -127,6 +129,7 @@ function WidgetCard({
           </span>
         </p>
       )}
+      {/* <<addon-list-card>> - scaffolding inserts add-on card content above this line. */}
     </Card>
   )
 }
