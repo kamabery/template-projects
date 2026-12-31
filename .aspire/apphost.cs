@@ -7,6 +7,9 @@
 //#endif
 //#if (dbProvider == "sqlserver" || includeEventsPolecat)
 #:package Aspire.Hosting.SqlServer@13.6.5
+// Not used directly: lifts the version the SQL Server package brings in, which has GHSA-jhxf-6qff-p2jg.
+// Drop it once Aspire brings 10.0.16 or newer itself.
+#:package Microsoft.Bcl.Cryptography@10.0.16
 //#endif
 //#if (includeEventsMarten || includeEventsPolecat || includeEventsFisher)
 // Any events host can ask for a broker, and only when Events:Transport says so - and the Function
@@ -21,6 +24,9 @@
 // The flag store on Azurite, behind Flags:Store (below). Needed unconditionally, as the Service Bus
 // package is for Events:Transport: both branches are live code.
 #:package Aspire.Hosting.Azure.Storage@13.6.5
+// Not used directly: lifts the version the Aspire packages bring in, which has GHSA-r5w3-c3gf-w53h.
+// Drop it once Aspire brings 18.1.2 or newer itself.
+#:package YamlDotNet@18.1.2
 // <<addon-packages>> - scaffolding inserts add-on #:package directives above this line.
 #:property AspireUseCliBundle=true
 
