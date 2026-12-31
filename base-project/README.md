@@ -479,7 +479,10 @@ One user action is one `operation_Id` from the page to the database:
   /api/client-telemetry/config` names the API's relay, and the page posts its spans and error logs
   there as OTLP/JSON (`/api/otel/v1/traces`, `/api/otel/v1/logs`). The API re-creates each span as one
   of its own, keeping its trace id, times, status and attributes (span ids are new), and writes each
-  browser log through `ILogger` under the `Browser` category. Relayed items carry
+  browser log through `ILogger` under the `Browser` category. A relayed log keeps `entity.type`,
+  `entity.id`, `entity.related`, `exception.type`, `exception.message` and `exception.stacktrace`;
+  any other attribute the relay accepts is under `browser.<name>` (`StatusCode` becomes `browser.StatusCode`), so it
+  cannot pass for one of the API's own fields. Relayed items carry
   `relay.source = browser` and appear under the API's role name, as `dependencies` (not `pageViews`)
   and `traces`. The relay takes only same-origin requests or an origin in `Cors:AllowedOrigins`, at
   most 64 KB, and 120 requests a minute per client; it is not there at all without Application

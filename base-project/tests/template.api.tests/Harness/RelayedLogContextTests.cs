@@ -77,6 +77,28 @@ public sealed class RelayedLogContextTests : IAsyncLifetime
         record.Attributes.Values.ShouldNotContain(Forged);
     }
 
+    [Theory]
+    [InlineData("RequestId", "browser.RequestId")]
+    [InlineData("@RequestId", "browser.RequestId")]
+    [InlineData("$RequestId", "browser.RequestId")]
+    [InlineData("@$RequestId", "browser.RequestId")]
+    [InlineData("RequestPath", "browser.RequestPath")]
+    [InlineData("ConnectionId", "browser.ConnectionId")]
+    [InlineData("ActionId", "browser.ActionId")]
+    [InlineData("ActionName", "browser.ActionName")]
+    [InlineData("microsoft.custom_event.name", "browser.microsoft.custom_event.name")]
+    [InlineData("SomeAppField", "browser.SomeAppField")]
+    [InlineData("@entity.id", "browser.entity.id")]
+    public async Task ARelayedLog_KeepsAnUnknownNameUnderBrowser(string forgedName, string expectedName)
+    {
+        var record = await RelayLogAsync(forgedName);
+
+        // The API's own RequestId and the like may be on the record too, so it is the value that is looked for.
+        record.Attributes.Where(attribute => Equals(attribute.Value, Forged))
+            .Select(attribute => attribute.Key)
+            .ShouldBe([expectedName]);
+    }
+
     private async Task<CapturedLog> RelayLogAsync(string forgedName)
     {
         var marker = Guid.NewGuid().ToString("N");
@@ -94,6 +116,6 @@ public sealed class RelayedLogContextTests : IAsyncLifetime
         var response = await _api.Client.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        return _api.LogWith("Marker", marker);
+        return _api.LogWith("browser.Marker", marker);
     }
 }

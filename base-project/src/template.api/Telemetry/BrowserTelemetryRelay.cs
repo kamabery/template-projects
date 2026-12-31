@@ -30,6 +30,11 @@ namespace template.api.Telemetry;
 /// <c>CategoryName</c>). The OTLP <c>traceId</c> and <c>spanId</c> fields are kept: they are what
 /// joins the page to its requests.
 /// </para>
+/// <para>
+/// A log's other attributes are written as <c>browser.&lt;name&gt;</c>, except the <c>entity.*</c> and
+/// <c>exception.*</c> names the front ends set, so none can pass for a field of the API's own such as
+/// <c>RequestId</c>. A span's attributes keep their names.
+/// </para>
 /// </remarks>
 public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFactory loggerFactory) : IDisposable
 {
@@ -157,7 +162,19 @@ public sealed class BrowserTelemetryRelay(string activitySourceName, ILoggerFact
         OtlpJson.SpanId(record, "spanId"),
         ToLevel(OtlpJson.Int64(record, "severityNumber")),
         OtlpJson.Value(record, "body")?.ToString() ?? string.Empty,
-        ReadAttributes(record));
+        [.. ReadAttributes(record).Select(attribute => KeyValuePair.Create(ToLogName(attribute.Key), attribute.Value))]);
+
+    // What the front ends set on purpose, under the same names the API's own logs use.
+    private static readonly HashSet<string> FrontEndLogNames = new(StringComparer.Ordinal)
+    {
+        "entity.type", "entity.id", "entity.related",
+        "exception.type", "exception.message", "exception.stacktrace",
+    };
+
+    // An allow list, so a caller cannot use a name the API or the app logs under, now or later. A
+    // leading @ or $ goes because Serilog gives it a meaning; "@entity.id" is not "entity.id".
+    private static string ToLogName(string key) =>
+        FrontEndLogNames.Contains(key) ? key : $"browser.{key.TrimStart('@', '$')}";
 
     private static List<KeyValuePair<string, object?>> ReadAttributes(JsonElement item) =>
         [.. OtlpJson.Attributes(item).Where(attribute => !IsTheApisToSay(attribute.Key))];

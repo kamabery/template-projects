@@ -161,6 +161,47 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
     }
 
     [Theory]
+    [InlineData("entity.type")]
+    [InlineData("entity.id")]
+    [InlineData("entity.related")]
+    [InlineData("exception.type")]
+    [InlineData("exception.message")]
+    [InlineData("exception.stacktrace")]
+    public void LogRecord_KeepsTheFrontEndsOwnNames(string name)
+    {
+        _relay.RelayLogs(Json(LogWith(name)));
+
+        var log = _logs.Records.ShouldHaveSingleItem();
+        log.Attributes[name].ShouldBe("sent");
+        log.Attributes.ShouldNotContainKey($"browser.{name}");
+    }
+
+    [Theory]
+    [InlineData("Entity.Id")]
+    [InlineData("BrowserMessage")]
+    [InlineData("{OriginalFormat}")]
+    public void LogRecord_KeepsAnyOtherNameUnderBrowser(string name)
+    {
+        _relay.RelayLogs(Json(LogWith(name)));
+
+        _logs.Records.ShouldHaveSingleItem().Attributes
+            .Where(attribute => Equals(attribute.Value, "sent"))
+            .Select(attribute => attribute.Key)
+            .ShouldBe([$"browser.{name}"]);
+    }
+
+    [Theory]
+    [InlineData("enduser.id")]
+    [InlineData("@enduser.role")]
+    [InlineData("relay.source")]
+    public void LogRecord_DropsWhatIsTheApisToSay(string name)
+    {
+        _relay.RelayLogs(Json(LogWith(name)));
+
+        _logs.Records.ShouldHaveSingleItem().Attributes.Values.ShouldNotContain("sent");
+    }
+
+    [Theory]
     [InlineData("enduser.id")]
     [InlineData("@enduser.id")]
     [InlineData("$enduser.id")]
@@ -259,8 +300,8 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
         span.GetTagItem("ratio").ShouldBeNull();
         span.GetTagItem("kept").ShouldBe("yes");
         var log = _logs.Records.ShouldHaveSingleItem();
-        log.Attributes.GetValueOrDefault("ratio").ShouldBeNull();
-        log.Attributes["kept"].ShouldBe("yes");
+        log.Attributes.GetValueOrDefault("browser.ratio").ShouldBeNull();
+        log.Attributes["browser.kept"].ShouldBe("yes");
     }
 
     [Theory]
@@ -291,6 +332,11 @@ public sealed class BrowserTelemetryRelayTests : IDisposable
     private static string SpanWith(string attributes) =>
         $$"""{"resourceSpans":[{"scopeSpans":[{"spans":[{"traceId":"{{TraceId}}","spanId":"{{SpanId}}","startTimeUnixNano":"{{StartNanos}}","attributes":["""
         + attributes + "]}]}]}]}";
+
+    private static string LogWith(string attributeName) => $$$"""
+        {"resourceLogs":[{"scopeLogs":[{"logRecords":[{"severityNumber":17,"body":{"stringValue":"Loading failed"},
+          "attributes":[{"key":"{{{attributeName}}}","value":{"stringValue":"sent"}}]}]}]}]}
+        """;
 
     private static JsonElement Json(string json)
     {
