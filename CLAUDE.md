@@ -916,9 +916,9 @@ Seven things that will bite you:
 
 The Dockerfiles (`src/template.api/Dockerfile`, one per events host) take the **scaffold root** as
 their build context, because the API references three sibling projects and each events host compiles
-`src/shared/` in through a glob. The API's builds from `base-project/` as-is; the events ones
-describe the staged layout and will not build from `event-project/`, which is the same asymmetry
-their `csproj` servicedefaults path already has.
+`src/shared/` in through a glob. They describe the staged layout, so build them from a scaffold: the
+API's needs `realtime-project/`, which is outside `base-project/`, and the events ones will not build
+from `event-project/`, which is the same asymmetry their `csproj` servicedefaults path already has.
 
 ### Central package management
 

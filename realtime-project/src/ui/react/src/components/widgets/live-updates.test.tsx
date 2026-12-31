@@ -10,6 +10,7 @@ const hub = vi.hoisted(() => ({
   stop: vi.fn(),
 }))
 const refetch = vi.hoisted(() => vi.fn())
+const stateWhenReady = vi.hoisted(() => vi.fn())
 
 vi.mock('@microsoft/signalr', () => ({
   LogLevel: { None: 6 },
@@ -20,7 +21,7 @@ vi.mock('@microsoft/signalr', () => ({
     build = () => hub
   },
 }))
-vi.mock('@/db/collections', () => ({ widgetsCollection: { utils: { refetch } } }))
+vi.mock('@/db/collections', () => ({ widgetsCollection: { stateWhenReady, utils: { refetch } } }))
 
 import { WidgetQuantity, reconnectDelay, useLiveWidgets } from './live-updates'
 
@@ -35,12 +36,14 @@ beforeEach(() => {
   hub.start.mockResolvedValue(undefined)
   hub.stop.mockResolvedValue(undefined)
   refetch.mockResolvedValue(undefined)
+  stateWhenReady.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('useLiveWidgets', () => {
@@ -50,21 +53,76 @@ describe('useLiveWidgets', () => {
 
     const [event, changed] = hub.on.mock.calls[0]
     expect(event).toBe('WidgetChanged')
-    changed({ id: 3, change: 'updated' })
+    await act(async () => changed({ id: 3, change: 'updated' }))
     expect(refetch).toHaveBeenCalledTimes(2)
 
-    hub.onreconnected.mock.calls[0][0]()
+    await act(async () => hub.onreconnected.mock.calls[0][0]())
     expect(refetch).toHaveBeenCalledTimes(3)
   })
 
   it('leaves the page alone when the API has live updates off', async () => {
-    hub.start.mockRejectedValue(new Error('404'))
+    vi.useFakeTimers()
+    // SignalR's own words for a hub that is not mapped: it drops the status and keeps only this text.
+    hub.start.mockRejectedValue(
+      new Error("Failed to complete negotiation with the server: Error: Not Found: Status code '404'"),
+    )
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
 
     await act(async () => void render(<Page />))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)))
 
+    expect(hub.start).toHaveBeenCalledOnce()
     expect(refetch).not.toHaveBeenCalled()
     expect(info).toHaveBeenCalledOnce()
+  })
+
+  it('keeps trying when the API is down as the page opens', async () => {
+    vi.useFakeTimers()
+    hub.start.mockRejectedValueOnce(new Error("Status code '500'")).mockRejectedValueOnce(new Error("Status code '500'"))
+
+    await act(async () => void render(<Page />))
+    expect(refetch).not.toHaveBeenCalled()
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3000)))
+
+    expect(hub.start).toHaveBeenCalledTimes(3)
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('stops trying when the page is left', async () => {
+    vi.useFakeTimers()
+    hub.start.mockRejectedValue(new Error("Status code '500'"))
+
+    await act(async () => void render(<Page />))
+    cleanup()
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(hub.start).toHaveBeenCalledOnce()
+  })
+
+  it('lets a refetch finish, then runs one more for everything that changed meanwhile', async () => {
+    await act(async () => void render(<Page />))
+    refetch.mockClear()
+    let finish = () => {}
+    refetch.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)))
+    const changed = hub.on.mock.calls[0][1]
+
+    await act(async () => changed({ id: 1, change: 'updated' }))
+    await act(async () => [2, 3].forEach((id) => changed({ id, change: 'updated' })))
+    expect(refetch).toHaveBeenCalledOnce()
+    await act(async () => finish())
+
+    expect(refetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for the first load, which a refetch would only join', async () => {
+    let loaded = () => {}
+    stateWhenReady.mockReturnValueOnce(new Promise<void>((resolve) => (loaded = resolve)))
+
+    await act(async () => void render(<Page />))
+    expect(refetch).not.toHaveBeenCalled()
+    await act(async () => loaded())
+
+    expect(refetch).toHaveBeenCalledOnce()
   })
 
   it('disconnects when the page is left', async () => {

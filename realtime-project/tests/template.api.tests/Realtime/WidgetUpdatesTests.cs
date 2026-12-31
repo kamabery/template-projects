@@ -34,7 +34,7 @@ public sealed class WidgetUpdatesTests : IAsyncLifetime
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var saved = await Saved();
         saved.Quantity.ShouldBe(7);
-        saved.UpdatedOn.ShouldBeGreaterThan(new DateOnly(2020, 1, 1));
+        saved.UpdatedOn.ShouldBe(DateOnly.FromDateTime(DateTime.Now)); // the seeder's clock
         await browsers.Received(1).WidgetChanged(new WidgetChange(id, "updated"));
     }
 
@@ -65,6 +65,15 @@ public sealed class WidgetUpdatesTests : IAsyncLifetime
 
         (await Saved()).Quantity.ShouldBe(1);
         browsers.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_body_without_a_quantity_is_refused_rather_than_read_as_zero()
+    {
+        var response = await factory.CreateClient().PutAsJsonAsync($"/Widgets/{id}/quantity", new { qty = 7 });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Saved()).Quantity.ShouldBe(1);
     }
 
     [Fact]

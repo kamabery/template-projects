@@ -72,4 +72,6 @@ aspire run      # open /widgets in two browsers; + or - in one changes the other
 - **Live updates are local only.** `Realtime:Enabled` is set by the AppHost and nothing else, and a deployed API logs that
   they are off. Do not just turn it on in Azure: Static Web Apps does not proxy WebSockets to a linked API, and with
   more than one replica a browser hears only about changes made on its own. Azure SignalR Service answers both.
+- **The write is not local only.** `PUT /Widgets/{id}/quantity` and its two buttons ship in every deployment, and without
+  sign-in anyone who can reach the API can use them. Add sign-in, or remove the write, before deploying.
 - After adding this, run `npm install` in `src/ui/react` and commit `package-lock.json`.

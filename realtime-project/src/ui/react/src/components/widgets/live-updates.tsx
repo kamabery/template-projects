@@ -18,22 +18,58 @@ export function reconnectDelay(previousRetryCount: number): number {
 export function useLiveWidgets(): void {
   useEffect(() => {
     let left = false
-    const refetch = () => void widgetsCollection.utils.refetch()
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let refetching = false
+    let changedMeanwhile = false
+
+    // One at a time: a refetch cancels the one in flight, so a steady stream of changes would never let one finish.
+    async function refetch() {
+      changedMeanwhile = true
+      if (refetching) return
+      refetching = true
+      try {
+        // During the first load a refetch only joins it, and may get rows read before the change.
+        await widgetsCollection.stateWhenReady()
+        while (changedMeanwhile && !left) {
+          changedMeanwhile = false
+          await widgetsCollection.utils.refetch()
+        }
+      } finally {
+        refetching = false
+      }
+    }
+
     const connection = new HubConnectionBuilder()
       .withUrl('/api/hubs/widgets')
-      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (retry) => reconnectDelay(retry.previousRetryCount) })
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (context) => reconnectDelay(context.previousRetryCount) })
       .configureLogging(LogLevel.None)
       .build()
 
-    connection.on('WidgetChanged', refetch)
+    // Automatic reconnect covers only a connection that was once made, so the first one is retried here.
+    async function connect(failures: number) {
+      try {
+        await connection.start()
+      } catch (failure) {
+        if (left) return
+        // SignalR keeps the status only in the message. A 404 is a hub that is not mapped, so retrying cannot help.
+        if (String(failure).includes("Status code '404'")) {
+          console.info('Live updates are off in this API.')
+          return
+        }
+        retry = setTimeout(() => void connect(failures + 1), reconnectDelay(failures))
+        return
+      }
+      void refetch()
+    }
+
+    connection.on('WidgetChanged', () => void refetch())
     // Whatever changed while disconnected, or between the first load and the connection, was never announced here.
-    connection.onreconnected(refetch)
-    connection.start().then(refetch, () => {
-      if (!left) console.info('Live updates are off: the API did not accept the connection.')
-    })
+    connection.onreconnected(() => void refetch())
+    void connect(0)
 
     return () => {
       left = true
+      clearTimeout(retry)
       void connection.stop()
     }
   }, [])

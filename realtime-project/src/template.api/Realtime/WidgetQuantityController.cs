@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using template.data;
@@ -32,7 +33,8 @@ public sealed partial class WidgetQuantityController(
         }
 
         widget.Quantity = change.Quantity;
-        widget.UpdatedOn = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Local time, as WidgetSeeder compares it: a UTC date can be a day behind, and it reseeds a table that looks old.
+        widget.UpdatedOn = DateOnly.FromDateTime(DateTime.Now);
         await widgets.UpdateAsync(widget, cancellationToken);
         LogUpdated(logger);
 
@@ -60,4 +62,5 @@ public sealed partial class WidgetQuantityController(
     private static partial void LogNotAnnounced(ILogger logger, Exception exception);
 }
 
-public sealed record QuantityChange([Range(0, int.MaxValue)] int Quantity);
+// Required, or a body without it would read as 0 and be saved.
+public sealed record QuantityChange([property: JsonRequired] [Range(0, int.MaxValue)] int Quantity);
