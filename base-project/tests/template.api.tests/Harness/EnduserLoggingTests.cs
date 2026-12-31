@@ -111,7 +111,7 @@ public sealed class EnduserLoggingTests : IAsyncLifetime
         var response = await _api.Client.SendAsync(request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        return _api.LogWith("Marker", marker);
+        return _api.LogWith("browser.Marker", marker);
     }
 
     private async Task<(CapturedLog Record, System.Diagnostics.Activity Span)> ProbeAsync(string? claims)
