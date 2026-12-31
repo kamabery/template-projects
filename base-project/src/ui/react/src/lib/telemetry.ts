@@ -119,6 +119,27 @@ export function createDocumentLoadInstrumentation(): DocumentLoadInstrumentation
   })
 }
 
+/**
+ * The click instrumentation, recording the address without its query string or
+ * fragment, for the same reason. Its one hook is meant for dropping spans, and
+ * runs once `url.full` holds the full address; this returns `false` to keep
+ * every span. A click that changes the address also renames its span to
+ * `Navigation: <path><fragment><query>`, later than any hook, so the span's
+ * `updateName` is wrapped to cut that name at the path.
+ */
+export function createUserInteractionInstrumentation(): UserInteractionInstrumentation {
+  return new UserInteractionInstrumentation({
+    shouldPreventSpanCreation: (_eventName, _element, span) => {
+      span.setAttribute(ATTR_URL_FULL, location.origin + location.pathname)
+
+      const updateName = span.updateName.bind(span)
+      span.updateName = (name) => updateName(name.replace(/[?#].*$/, ''))
+
+      return false
+    },
+  })
+}
+
 function start(target: TelemetryTarget): void {
   const { traceExporter, logExporter } = createExporters(target)
 
@@ -168,7 +189,7 @@ function start(target: TelemetryTarget): void {
         ignoreUrls: [new RegExp(target.exportUrlPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))],
         ignoreNetworkEvents: true,
       }),
-      new UserInteractionInstrumentation(),
+      createUserInteractionInstrumentation(),
     ],
   })
 
