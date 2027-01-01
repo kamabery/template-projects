@@ -18,10 +18,12 @@ public sealed class ResourceNameWarningTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
     }
 
-    [Fact]
-    public async Task AClashingResourceName_PrintsAWarning()
+    [Theory]
+    [InlineData("Task")]
+    [InlineData("Case")]
+    public async Task AClashingResourceName_PrintsAWarning(string resource)
     {
-        var output = await Scaffold("Task");
+        var output = await Scaffold(resource);
 
         output.ShouldContain(Warning);
         output.ShouldContain("will not compile");
@@ -48,9 +50,11 @@ public sealed class ResourceNameWarningTests : IDisposable
 
         string[] names =
         [
-            "Action", "Attribute", "Barrier", "Buffer", "Delegate", "Directory", "Endpoint", "Enum", "Environment",
-            "Exception", "File", "Flag", "Host", "Index", "Lock", "Monitor", "Object", "Path", "Program", "Random",
-            "Range", "Route", "Stream", "String", "Task", "Thread", "Timer", "Type", "Version",
+            "Action", "Activity", "Appearance", "Array", "Attribute", "Barrier", "Buffer", "Case", "Console",
+            "Controller", "DateTime", "Delegate", "Directory", "Endpoint", "Enum", "Environment", "Exception", "File",
+            "Flag", "Guid", "Host", "Index", "Lock", "Math", "Monitor", "Mutex", "Object", "Orientation", "Path",
+            "Program", "Random", "Range", "Response", "Route", "Semaphore", "Stream", "String", "Task", "Thread",
+            "Timer", "Type", "Uri", "Version",
         ];
 
         foreach (var name in names)
