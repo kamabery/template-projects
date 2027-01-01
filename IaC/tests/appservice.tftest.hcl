@@ -180,6 +180,21 @@ run "appservice_free_plans_no_container_apps_registry_or_static_web_app" {
   }
 }
 
+# The deploy workflow always passes a tag, and there is no registry address to build an image name from.
+run "appservice_free_plans_with_an_image_tag" {
+  command = plan
+
+  variables {
+    hosting   = "appservice-free"
+    image_tag = "abc123"
+  }
+
+  assert {
+    condition     = length(azurerm_linux_web_app.api) == 1 && length(azurerm_container_registry.main) == 0
+    error_message = "An image tag changes nothing under appservice-free: one web app, and no registry."
+  }
+}
+
 run "the_web_app_runs_as_the_app_identity" {
   command = plan
 
