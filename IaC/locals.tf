@@ -51,9 +51,10 @@ locals {
 
   # The first apply happens before any image has been built, so there is nothing in the registry to
   # pull. Rather than make that a documented failure, run a public placeholder until a tag is
-  # supplied. The deploy workflow always supplies one.
+  # supplied. The deploy workflow always supplies one. Under appservice-free the placeholder stays on
+  # whatever the tag: nothing runs an image there, and there is no registry address to build a name from.
   placeholder_image = "mcr.microsoft.com/k8se/quickstart:latest"
-  use_placeholder   = var.image_tag == null
+  use_placeholder   = var.image_tag == null || local.on_appservice
 
   registry_login_server = one(azurerm_container_registry.main[*].login_server)
 
