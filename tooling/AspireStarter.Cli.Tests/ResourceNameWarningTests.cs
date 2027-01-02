@@ -29,6 +29,8 @@ public sealed class ResourceNameWarningTests : IDisposable
     [InlineData("Event")]
     [InlineData("Class")]
     [InlineData("Param")]
+    [InlineData("Await")]
+    [InlineData("Record")]
     [InlineData("Home")]
     [InlineData("Typography")]
     public async Task AClashingResourceName_PrintsAWarning(string resource)
@@ -44,6 +46,7 @@ public sealed class ResourceNameWarningTests : IDisposable
     [InlineData("Product")]
     [InlineData("TaskItem")]
     [InlineData("User")]
+    [InlineData("Group")]
     public async Task AnOrdinaryResourceName_PrintsNoWarning(string resource)
     {
         var output = await Scaffold(resource);
@@ -97,6 +100,36 @@ public sealed class ResourceNameWarningTests : IDisposable
 
         // Only the keywords and Param ignore case; the type names do not.
         Regex.IsMatch("task", pattern).ShouldBeFalse();
+    }
+
+    // A contextual keyword is a legal name in most places, so the scaffold's own code decides which ones
+    // clash. Record is not found here: it parses, and fails because one method already has a `record`.
+    [Fact]
+    public void TheList_HoldsEveryContextualKeywordThatDoesNotParse()
+    {
+        var pattern = ClashPattern();
+        var root = Path.GetDirectoryName(RepoPaths.File("template.slnx"))!;
+        var sources = new[] { "base-project", "event-project" }
+            .SelectMany(d => Directory.EnumerateFiles(Path.Combine(root, d), "*.cs", SearchOption.AllDirectories))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Where(f => !Regex.IsMatch(f, "/(bin|obj|node_modules)/"))
+            .Select(f => (File: f, Code: File.ReadAllText(Path.Combine(root, f))))
+            .Where(s => s.Code.Contains("widget", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        var broken = new Dictionary<string, string>();
+        foreach (var keyword in SyntaxFacts.GetContextualKeywordKinds().Select(SyntaxFacts.GetText))
+        {
+            var pascal = char.ToUpperInvariant(keyword[0]) + keyword[1..];
+            var error = sources
+                .SelectMany(s => CSharpSyntaxTree.ParseText(s.Code.Replace("Widget", pascal).Replace("widget", keyword), path: s.File).GetDiagnostics())
+                .FirstOrDefault(d => d.Severity == DiagnosticSeverity.Error);
+            if (error is not null) broken[keyword] = $"{pascal}: {error}";
+        }
+
+        broken.Keys.ShouldContain("await");
+        broken.Where(b => !Regex.IsMatch(char.ToUpperInvariant(b.Key[0]) + b.Key[1..], pattern)).Select(b => b.Value).ShouldBeEmpty(
+            "these contextual keywords do not parse as a resource: add them to resourceClashes in templating/aspire-base/template.json");
     }
 
     // Read from the scaffold's own code, so a type the scaffold starts to use cannot be forgotten.
