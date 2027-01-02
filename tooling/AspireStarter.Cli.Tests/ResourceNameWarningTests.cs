@@ -9,12 +9,14 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace AspireStarter.Cli.Tests;
 
 // `--resource Task` scaffolds an entity that hides .NET's Task, and `--resource Event` scaffolds
-// `var event`. Neither result compiles.
+// `var event`. Neither result compiles. `--resource Package` and `--resource Code` compile in C# and
+// break a front end, which is a warning of its own; those tests need `npm ci` in src/ui/react.
 // `dotnet new` cannot refuse a free-text value, so aspire-base warns instead. These run the real
 // template.json through `dotnet new` in a temporary hive, so nothing installed on the machine changes.
 public sealed class ResourceNameWarningTests : IDisposable
 {
     private const string Warning = "clashes with a .NET type, a type of the scaffold or a C# keyword";
+    private const string FrontEndWarning = "the React or the Blazor front end will not compile with this name";
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "aspire-starter-resource-" + Guid.NewGuid().ToString("N"));
 
@@ -40,6 +42,29 @@ public sealed class ResourceNameWarningTests : IDisposable
         output.ShouldContain(Warning);
         output.ShouldContain("will not compile");
         output.ShouldContain("Scaffold again with another noun, such as WorkItem");
+        output.ShouldNotContain(FrontEndWarning);
+    }
+
+    [Theory]
+    [InlineData("Package")]
+    [InlineData("Export")]
+    [InlineData("Import")]
+    [InlineData("Function")]
+    [InlineData("Code")]
+    [InlineData("Inject")]
+    [InlineData("Functions")]
+    [InlineData("Key")]
+    public async Task AFrontEndClash_PrintsAWarning(string resource)
+    {
+        var output = await Scaffold(resource);
+
+        output.ShouldContain(FrontEndWarning);
+        output.ShouldContain("It may break only one of the two");
+        output.ShouldContain("Scaffold again with another noun, such as");
+
+        // The API and the events slice do compile, so this is not the other warning.
+        output.ShouldNotContain(Warning);
+        output.ShouldNotContain("this app will not compile");
     }
 
     [Theory]
@@ -47,11 +72,13 @@ public sealed class ResourceNameWarningTests : IDisposable
     [InlineData("TaskItem")]
     [InlineData("User")]
     [InlineData("Group")]
+    [InlineData("PackageItem")]
     public async Task AnOrdinaryResourceName_PrintsNoWarning(string resource)
     {
         var output = await Scaffold(resource);
 
         output.ShouldNotContain(Warning);
+        output.ShouldNotContain(FrontEndWarning);
         output.ShouldNotContain("will not compile");
     }
 
@@ -150,6 +177,58 @@ public sealed class ResourceNameWarningTests : IDisposable
             "these names clash with a resource of the same name: add them to resourceClashes in templating/aspire-base/template.json");
     }
 
+    // The keywords come from the app's own TypeScript, and its own source decides which ones clash.
+    [Fact]
+    public async Task TheLists_HoldEveryTypeScriptKeywordThatDoesNotCompile()
+    {
+        var (keywords, errors) = await React.Value;
+
+        errors.Keys.ShouldNotContain("Widget", errors.GetValueOrDefault("Widget"));
+        keywords.ShouldContain("Package");
+        errors.Keys.ShouldContain("Package");
+
+        Unlisted(keywords, errors).ShouldBeEmpty(
+            "these TypeScript keywords do not compile as a resource: add them to frontEndClashes in templating/aspire-base/template.json");
+    }
+
+    [Fact]
+    public async Task TheLists_HoldEveryRazorDirectiveThatDoesNotCompile()
+    {
+        var errors = await Razor.Value;
+
+        errors.Keys.ShouldNotContain("Widget", errors.GetValueOrDefault("Widget"));
+        errors.Keys.ShouldContain("Code");
+
+        Unlisted(RazorDirectives, errors).ShouldBeEmpty(
+            "these Razor directives do not compile as a resource: add them to frontEndClashes in templating/aspire-base/template.json");
+    }
+
+    // The other way round, so that no usable noun is warned about.
+    [Fact]
+    public async Task TheFrontEndList_HoldsOnlyNamesThatDoNotCompile()
+    {
+        var names = FrontEndNames();
+        var react = (await React.Value).Errors;
+        var razor = await Razor.Value;
+
+        names.ShouldContain("Package");
+        names.Where(n => !react.ContainsKey(n) && !razor.ContainsKey(n)).ShouldBeEmpty(
+            "these names compile in both front ends: remove them from frontEndClashes in templating/aspire-base/template.json");
+
+        Unlisted(NamesInTheFrontEnd, react).Concat(Unlisted(NamesInTheFrontEnd, razor)).ShouldBeEmpty(
+            "these names do not compile as a resource: add them to frontEndClashes in templating/aspire-base/template.json");
+
+        // Nobody gets both warnings, whatever the casing.
+        names.SelectMany(n => new[] { n, n.ToLowerInvariant(), n.ToUpperInvariant() })
+            .Where(n => Regex.IsMatch(n, FrontEndPattern()) && Regex.IsMatch(n, ClashPattern())).ShouldBeEmpty();
+        foreach (var name in names)
+        {
+            Regex.IsMatch(name, FrontEndPattern()).ShouldBeTrue(name);
+            Regex.IsMatch(name + "Item", FrontEndPattern()).ShouldBeFalse(name + "Item");
+            Regex.IsMatch("Work" + name, FrontEndPattern()).ShouldBeFalse("Work" + name);
+        }
+    }
+
     [Fact]
     public void TheWarning_ComesBeforeTheRestore()
     {
@@ -157,7 +236,12 @@ public sealed class ResourceNameWarningTests : IDisposable
 
         template.RootElement.GetProperty("postActions").EnumerateArray()
             .Select(a => (a.GetProperty("id").GetString(), a.GetProperty("condition").GetString()))
-            .ShouldBe([("resourceClashWarning", "(resourceClashes)"), ("restore", "(!skipRestore)")]);
+            .ShouldBe(
+            [
+                ("resourceClashWarning", "(resourceClashes)"),
+                ("frontEndClashWarning", "(frontEndClashes)"),
+                ("restore", "(!skipRestore)"),
+            ]);
     }
 
     [Fact]
@@ -169,15 +253,159 @@ public sealed class ResourceNameWarningTests : IDisposable
 
         paragraph.ReplaceLineEndings(" ").ShouldContain(
             "Do not pass the name of a .NET type, such as `Task`, or a C# keyword, such as `Event`");
+        paragraph.ReplaceLineEndings(" ").ShouldContain("a TypeScript reserved word, such as `Package`, or a Razor directive, such as `Code`");
     }
+
+    // https://learn.microsoft.com/aspnet/core/mvc/views/razor#directives, with those of MVC views, and
+    // the directive attributes. The C# keywords Razor also reads after an @ are in resourceClashes.
+    private static readonly string[] RazorDirectives =
+    [
+        "Attribute", "Code", "Functions", "Implements", "Inherits", "Inject", "Layout", "Model", "Namespace", "Page",
+        "PreserveWhitespace", "RenderMode", "Section", "TypeParam", "Using", "AddTagHelper", "RemoveTagHelper",
+        "TagHelperPrefix", "Helper", "Attributes", "Bind", "FormName", "Key", "On", "Ref",
+    ];
+
+    // Not reserved words: what the front ends import, declare or pass as an attribute beside the resource.
+    private static readonly string[] NamesInTheFrontEnd =
+    [
+        "Argument", "Card", "Density", "Row", "Promise", "AbortSignal", "Button", "CardTitle", "Eval",
+        "InMemoryProvider", "OpenFeature", "OpenFeatureProvider", "ReactNode",
+    ];
+
+    // Each front end is checked once, for every name any test here asks about.
+    private static readonly Lazy<Task<(string[] Keywords, Dictionary<string, string> Errors)>> React = new(CheckReact);
+    private static readonly Lazy<Task<Dictionary<string, string>>> Razor = new(CheckRazor);
 
     private static string TemplateJson => RepoPaths.File("templating/aspire-base/template.json");
 
-    private static string ClashPattern()
+    private static string ClashPattern() => Pattern("resourceClashes");
+
+    private static string FrontEndPattern() => Pattern("frontEndClashes");
+
+    private static string Pattern(string symbol)
     {
         using var template = JsonDocument.Parse(File.ReadAllText(TemplateJson));
-        return template.RootElement.GetProperty("symbols").GetProperty("resourceClashes")
+        return template.RootElement.GetProperty("symbols").GetProperty(symbol)
             .GetProperty("parameters").GetProperty("pattern").GetString()!;
+    }
+
+    // The names in the pattern, in PascalCase: the (?i:) group holds them in lower case.
+    private static string[] FrontEndNames() =>
+        [.. Regex.Matches(FrontEndPattern().Replace("(?i:", "("), @"\w+").Select(m => char.ToUpperInvariant(m.Value[0]) + m.Value[1..])];
+
+    private static string[] Unlisted(IEnumerable<string> names, Dictionary<string, string> errors) =>
+        [.. names.Where(n => errors.ContainsKey(n) && !Regex.IsMatch(n, ClashPattern()) && !Regex.IsMatch(n, FrontEndPattern()))
+            .Select(n => $"{n}: {errors[n]}")];
+
+    private static async Task<(string[], Dictionary<string, string>)> CheckReact()
+    {
+        var script = RepoPaths.File("tooling/AspireStarter.Cli.Tests/resource-names.mjs");
+        var app = Path.GetDirectoryName(RepoPaths.File("base-project/src/ui/react/package.json"))!;
+        var (exitCode, stdout, stderr) = await Run("node", app, [script, app, "Widget", .. NamesInTheFrontEnd, .. FrontEndNames()]);
+
+        exitCode.ShouldBe(0, $"resource-names.mjs failed; it needs `npm ci` in base-project/src/ui/react:\n{stderr}");
+        using var result = JsonDocument.Parse(stdout);
+        return (result.RootElement.GetProperty("keywords").Deserialize<string[]>()!,
+            result.RootElement.GetProperty("errors").Deserialize<Dictionary<string, string>>()!);
+    }
+
+    // The real WidgetTable.razor, once per name in one project, with stubs for the types it uses. The
+    // compiler stops at the first kind of error, which hides the others, so the names that fail are
+    // taken out and the rest built again until the build passes.
+    private static async Task<Dictionary<string, string>> CheckRazor()
+    {
+        var pages = Path.GetDirectoryName(RepoPaths.File("base-project/src/ui/blazor/Template.Blazor.Maui.Pages/_Imports.razor"))!;
+        var table = await File.ReadAllTextAsync(Path.Combine(pages, "Components", "WidgetTable.razor"));
+        var names = new[] { "Widget" }.Concat(RazorDirectives).Concat(NamesInTheFrontEnd).Concat(FrontEndNames()).Distinct().ToArray();
+
+        var root = Path.Combine(Path.GetTempPath(), "aspire-starter-razor-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            // No package references, so the restore is offline.
+            await File.WriteAllTextAsync(Path.Combine(root, "Probe.csproj"), """
+                <Project Sdk="Microsoft.NET.Sdk.Razor">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                    <Nullable>enable</Nullable>
+                    <ImplicitUsings>enable</ImplicitUsings>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                  </ItemGroup>
+                </Project>
+                """);
+            await File.WriteAllTextAsync(Path.Combine(root, "Stubs.cs"), """
+                namespace Stubs;
+                public enum ViewDensity { Comfortable, Compact }
+                public class FluentProgressRing : Microsoft.AspNetCore.Components.ComponentBase;
+                """);
+            await File.WriteAllTextAsync(Path.Combine(root, "_Imports.razor"), """
+                @using Microsoft.AspNetCore.Components.Web
+                @using Stubs
+                """);
+
+            for (var i = 0; i < names.Length; i++)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(root, $"N{i}")).FullName;
+                await File.WriteAllTextAsync(Path.Combine(folder, "_Imports.razor"), $"""
+                    @namespace Names.N{i}.Components
+                    @using Names.N{i}.Providers
+                    """);
+                await File.WriteAllTextAsync(Path.Combine(folder, "Entity.cs"), $$"""
+                    namespace Names.N{{i}}.Providers;
+                    public class {{names[i]}}
+                    {
+                        public int Id { get; set; }
+                        public bool IsLowStock { get; set; }
+                        public string Name { get; set; } = "";
+                        public int Quantity { get; set; }
+                        public System.DateTimeOffset UpdatedOn { get; set; }
+                    }
+                    """);
+                await File.WriteAllTextAsync(Path.Combine(folder, names[i] + "Table.razor"),
+                    table.Replace("Widget", names[i]).Replace("widget", names[i].ToLowerInvariant()));
+            }
+
+            var errors = new Dictionary<string, string>();
+            while (true)
+            {
+                var (exitCode, stdout, stderr) = await Run("dotnet", root, ["build", "-nologo", "-v", "q", "-nodeReuse:false"]);
+                if (exitCode == 0) return errors;
+
+                // The folder is in the path of the .razor file and of the code generated from it.
+                var failed = Regex.Matches(stdout, @"^.*[\\/]N(?<i>\d+)[\\/][^\\/]*\(\d+,\d+[^)]*\): error (?<error>.*?)(?: \[[^\]]*\])?\r?$", RegexOptions.Multiline)
+                    .GroupBy(m => int.Parse(m.Groups["i"].Value)).ToArray();
+                failed.ShouldNotBeEmpty($"the build failed, and not because of a name:\n{stdout}{stderr}");
+                foreach (var name in failed)
+                {
+                    errors.Add(names[name.Key], name.First().Groups["error"].Value);
+                    Directory.Delete(Path.Combine(root, $"N{name.Key}"), recursive: true);
+                }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static async Task<(int ExitCode, string Stdout, string Stderr)> Run(string command, string directory, string[] args)
+    {
+        var info = new ProcessStartInfo(command)
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+
+        using var process = Process.Start(info)!;
+        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, stdout, await stderr);
     }
 
     private async Task<string> Scaffold(string resource)
@@ -200,23 +428,10 @@ public sealed class ResourceNameWarningTests : IDisposable
 
     private async Task<string> DotnetNew(params string[] args)
     {
-        var info = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = _root,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        info.ArgumentList.Add("new");
-        foreach (var arg in args) info.ArgumentList.Add(arg);
+        var (exitCode, stdout, stderr) = await Run("dotnet", _root, ["new", .. args]);
 
-        using var process = Process.Start(info)!;
-        var stderr = process.StandardError.ReadToEndAsync();
-        var output = await process.StandardOutput.ReadToEndAsync() + await stderr;
-        await process.WaitForExitAsync();
-
-        process.ExitCode.ShouldBe(0, output);
-        return output;
+        exitCode.ShouldBe(0, stdout + stderr);
+        return stdout + stderr;
     }
 
     // The names a resource cannot take, each with a file that uses it. Syntax only: the scaffold's

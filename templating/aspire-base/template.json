@@ -24,7 +24,7 @@
       "type": "parameter",
       "datatype": "string",
       "displayName": "Resource name",
-      "description": "The singular PascalCase name of the sample resource, e.g. Product. The scaffold's entity, controller, page and tests are named from it. The plural is this plus \"s\" - an irregular plural is a rename after scaffolding, not a second parameter. Not the name of a .NET type such as Task, or a C# keyword such as Event: the scaffold would not compile. Pass the SAME value to every template in a scaffold, exactly like -n.",
+      "description": "The singular PascalCase name of the sample resource, e.g. Product. The scaffold's entity, controller, page and tests are named from it. The plural is this plus \"s\" - an irregular plural is a rename after scaffolding, not a second parameter. Not the name of a .NET type such as Task, or a C# keyword such as Event: the scaffold would not compile. Not a TypeScript reserved word such as Package, or a Razor directive such as Code: a front end would not compile. Pass the SAME value to every template in a scaffold, exactly like -n.",
       "defaultValue": "Widget",
       "replaces": "Widget",
       "fileRename": "Widget"
@@ -37,6 +37,16 @@
       "parameters": {
         "source": "resource",
         "pattern": "^(Abstractions|Action|ActionResult|Activity|ActivitySource|AggregateHandlerAttribute|ApiControllerAttribute|ApiFactory|ApiFlagClient|ApiFlagClientTests|AppContext|AppDbContext|AppDbContextFactory|AppDbContextModelSnapshot|AppEnvironment|AppField|AppFieldContext|Appearance|Arg|ArgumentNullException|Array|AsyncPageable|Attribute|Auth|AuthConfig|AuthenticationOptions|AuthenticationSchemeOptions|AutoDataAttribute|AutoNSubstituteDataAttribute|Barrier|Blazor|BodyAttribute|Buffer|ButtonType|CancellationToken|CancellationTokenSource|CapturedLog|CapturingActivityProcessor|CapturingFlagProvider|CapturingLogProcessor|CascadingParameterAttribute|Case|ClaimsAuthHandler|ClientTelemetryConfig|Components|ConcurrentDictionary|Console|Contracts|Controller|ControllerBase|Controllers|CultureInfo|CurrentUser|CurrentUserCheck|Data|DatabaseProvider|DatabaseSpanTests|DateFormatConverter|DateOnly|DateTime|DateTimeOffset|DbConnection|DbContext|DbContextAttribute|DbContextOptions|DbContextOptionsBuilder|DbSet|DefaultAzureCredential|Delegate|DesignThemeModes|DialogParameters|Directory|Domain|ETag|EditorRequiredAttribute|EfRepository|Endpoint|EndpointSummaryAttribute|Endpoints|EntityScopeTests|EntityTypeAttribute|Enum|Enumerable|Environment|Environments|Events|Exception|Extensions|FactAttribute|FailNextRequest|FeatureProvider|File|FixedTimeProvider|Flag|FlagContext|FlagManifest|Flags|FlagsEndpointTests|FluentDialog|FluentUiTestContext|FromQueryAttribute|FrozenAttribute|Generator|GetAttribute|Guid|Handlers|Harness|HarnessFaultInjector|HarnessState|HeadersAttribute|Home|HomePageTests|Host|Hosting|HttpClient|HttpGetAttribute|HttpMethod|HttpPostAttribute|HttpRequestException|HttpRequestMessage|HttpStatusCode|IActionResult|IApi|IAsyncLifetime|ICollection|IDatabaseProvider|IDbContextOptionsConfiguration|IDesignTimeDbContextFactory|IDialogContentComponent|IDialogService|IDictionary|IDisposable|IDocumentSession|IEnumerable|IFeatureClient|IFlagClient|IHostApplicationBuilder|IHttpClientBuilder|ILogger|IMessageBus|INotifyPropertyChanged|IReadOnlyDictionary|IReadOnlyList|IRepository|IServiceCollection|ISignIn|IToastService|IWebHostBuilder|Index|Infrastructure|InitialCreate|InlineDataAttribute|InvalidOperationException|JsonConverter|JsonConverterAttribute|JsonDocument|JsonPropertyNameAttribute|LatencyRequest|Layout|LayoutComponentBase|Lock|LogLevel|LoggerFactory|LoggerMessageAttribute|MainLayout|ManifestFlagProvider|Math|Maui|MessageIntent|Messages|Messaging|Microsoft|MigrationAttribute|ModelBuilder|ModelSnapshot|Models|Monitor|Mutex|Mvvm|MvvmServiceCollectionExtensions|NavLinkMatch|NavMenu|NavigationTelemetry|NotFound|NotMappedAttribute|NpgsqlModelBuilderExtensions|NpgsqlPropertyBuilderExtensions|NullLogger|NullableResponse|Object|ObservablePropertyAttribute|ObservedApi|OperationCanceledException|Orientation|OutgoingMessages|Page|Pages|ParameterAttribute|Path|PersistenceConfigurator|PostAttribute|PreferencesStore|PreferencesStoreTests|ProblemDetails|ProducesResponseTypeAttribute|Program|Projections|Providers|QueryAttribute|Random|Range|RelayCommandAttribute|RenderFragment|Repositories|Response|Route|RouteAttribute|Semaphore|ServiceProvider|Services|Should|SignInControl|SignInOff|SingleStreamProjection|SkeletonShape|Spa|SqlServerModelBuilderExtensions|SqlServerPropertyBuilderExtensions|SqliteConnection|Startup|StatusCodes|Storage|Stores|Stream|String|StringComparison|StyleGuide|StyleGuideCustomer|StyleGuideDetailDialog|StyleGuideDetailRequest|StyleGuideRow|StyleGuideSection|Substitute|Swatch|System|TableClient|TableEntity|TablePersistenceWiringTests|TableSeedingTests|TableUpdateMode|Tables|Task|TaskCanceledException|Telemetry|TestCategories|Tests|ThemeStore|TheoryAttribute|Thread|TimeProvider|TimeSpan|Timer|TracerProvider|TraitAttribute|Type|Typography|Uri|Version|ViewDensity|ViewModelBase|ViewModelComponentBase|ViewModels|WebApplication|WebApplicationFactory|WebApplicationOptions|(?i:abstract|as|base|bool|break|byte|case|catch|char|checked|class|const|continue|decimal|default|delegate|do|double|else|enum|event|explicit|extern|false|finally|fixed|float|for|foreach|goto|if|implicit|in|int|interface|internal|is|lock|long|namespace|new|null|object|operator|out|override|param|params|private|protected|public|readonly|ref|return|sbyte|sealed|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|typeof|uint|ulong|unchecked|unsafe|ushort|using|virtual|void|volatile|while|__arglist|__makeref|__reftype|__refvalue|await|record))$"
+      }
+    },
+    "frontEndClashes": {
+      "//": "True for a resource name that compiles in C# and not in the React or the Blazor front end: its lowercase form, which resourceLower puts in identifiers, is reserved in TypeScript (`package`; Argument's plural is `arguments`), a Razor directive (`@code`) or a name next to it (`key`, `rows`), or it is a type the React source uses. The (?i:) group ignores case; the other names do not. No name is in resourceClashes too, so nobody gets both warnings. ResourceNameWarningTests in tooling/ compiles the real front-end source with each name, and fails for one missing here and for one that compiles.",
+      "type": "generated",
+      "generator": "regexMatch",
+      "datatype": "bool",
+      "parameters": {
+        "source": "resource",
+        "pattern": "^(AbortSignal|Button|Card|CardTitle|Density|InMemoryProvider|OpenFeature|OpenFeatureProvider|Promise|ReactNode|(?i:argument|debugger|delete|eval|export|extends|function|implements|import|instanceof|key|let|package|row|super|var|with|yield|code|functions|helper|inherits|inject|preservewhitespace|rendermode|typeparam))$"
       }
     },
     "resourceLower": {
@@ -339,6 +349,19 @@
       "manualInstructions": [
         {
           "text": "Delete this scaffold. Scaffold again with another noun, such as WorkItem instead of Task."
+        }
+      ],
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "continueOnError": true
+    },
+    {
+      "//": "As above, for a name that only a front end cannot take.",
+      "id": "frontEndClashWarning",
+      "condition": "(frontEndClashes)",
+      "description": "WARNING: the --resource name is a TypeScript reserved word, a Razor directive or a name a front end already uses, so the React or the Blazor front end will not compile with this name. It may break only one of the two.",
+      "manualInstructions": [
+        {
+          "text": "If you will add a front end, delete this scaffold. Scaffold again with another noun, such as Parcel instead of Package."
         }
       ],
       "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
